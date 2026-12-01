@@ -93,7 +93,11 @@ export default function App() {
             Estás en la prueba gratis de MiRuta hasta el {fecha(estado.hasta)}.
           </div>
         )}
-        {acceso.nivel === 'ninguno' ? <SinAccesoPantalla acceso={acceso} empresa={empresa} /> : <AppNavigator />}
+        {acceso.nivel === 'ninguno' ? (
+          <SinAccesoPantalla acceso={acceso} empresa={empresa} />
+        ) : (
+          <AppNavigator key={empresaId} />
+        )}
       </main>
     </div>
   );

@@ -1,7 +1,42 @@
 import { FiPlus } from 'react-icons/fi';
 import { api } from '../services/api';
+import { usePlataforma } from '../context/PlataformaContext';
+import { useSesion } from '../context/SesionContext';
+
+const hora = (t) => t.replace(/^0/, '');
+// Horario base de la configuración inicial, como fila de la tabla
+function filaBase(h) {
+  const partes = [
+    h.semana.activo && `L–V ${hora(h.semana.inicio)}–${hora(h.semana.fin)}`,
+    h.sabado.activo && `S ${hora(h.sabado.inicio)}–${hora(h.sabado.fin)}`,
+    h.domingo.activo && `D ${hora(h.domingo.inicio)}–${hora(h.domingo.fin)}`,
+  ].filter(Boolean);
+  return {
+    nombre: h.nombre ?? 'Horario base',
+    franjas: partes.join(' · '),
+    aplicaA: 'Toda la empresa',
+    festivos: 'No trabaja',
+  };
+}
+
+// Horarios de la empresa abierta. En la demo: Andina tiene los de ejemplo; una empresa creada con la configuración
+// inicial arranca con su horario base. Con Supabase: tablas horarios, horario_franjas y horario_asignaciones.
 export default function HorariosScreen() {
-  const horarios = api.getHorarios();
+  const { empresaId } = useSesion();
+  const { empresas } = usePlataforma();
+  const empresa = empresas.find((e) => e.id === empresaId);
+  const horarios =
+    empresaId === 'e1'
+      ? api.getHorarios()
+      : [
+          filaBase(
+            empresa?.configInicial?.horario ?? {
+              semana: { activo: true, inicio: '07:00', fin: '17:00' },
+              sabado: { activo: true, inicio: '07:00', fin: '12:00' },
+              domingo: { activo: false },
+            },
+          ),
+        ];
   return (
     <div className="pagina">
       <div className="aviso">

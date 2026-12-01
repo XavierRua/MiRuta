@@ -3,6 +3,7 @@ import { useBitacora } from './BitacoraContext';
 import { useSesion } from './SesionContext';
 import { api } from '../services/api';
 import { FORMULARIOS_DEFECTO, normalizarPausas } from '../config/formularios';
+import { usePlataforma } from './PlataformaContext';
 
 const NovedadesContext = createContext(null);
 const leer = (clave, defecto) => {
@@ -23,17 +24,35 @@ const escribir = (clave, valor) => {
 // Configuración de formularios, GPS apagados manualmente y horas de reporte excluidas.
 // En la demo se guarda en el navegador; con Supabase, en las tablas de la migración 0014.
 export function NovedadesProvider({ children }) {
-  const [formularios, setFormularios] = useState(() =>
-    normalizarPausas({ ...FORMULARIOS_DEFECTO, ...normalizarPausas(leer('miruta.formularios', {})) }),
-  );
+  // Formularios y pausas de cada empresa (empresaId → configuración). Una empresa nueva arranca con lo que
+  // incluya su configuración inicial (paquete base); las de ejemplo, con los valores de MiRuta.
+  const { empresaId: empresaActual } = useSesion();
+  const { empresas } = usePlataforma();
+  const [formulariosPorEmpresa, setFormulariosPorEmpresa] = useState(() => leer('miruta.formularios.porEmpresa', {}));
+  const inicialDe = (id) => {
+    const incluir = empresas.find((e) => e.id === id)?.configInicial?.incluir;
+    if (!incluir) return FORMULARIOS_DEFECTO;
+    return {
+      ...FORMULARIOS_DEFECTO,
+      preguntasSalud: incluir.preguntasSalud ? FORMULARIOS_DEFECTO.preguntasSalud : [],
+      itemsPreoperacional: incluir.preoperacional ? FORMULARIOS_DEFECTO.itemsPreoperacional : [],
+      descansos: incluir.pausas ? FORMULARIOS_DEFECTO.descansos : [],
+      tiposActividad: incluir.tiposActividad ? FORMULARIOS_DEFECTO.tiposActividad : [],
+    };
+  };
+  const formularios = normalizarPausas({
+    ...inicialDe(empresaActual),
+    ...normalizarPausas(formulariosPorEmpresa[empresaActual] ?? {}),
+  });
   // Actividades autorizadas: habilitadas a un trabajador para una fecha (capacitación, reunión, cita médica…)
   const [actividades, setActividades] = useState(() => leer('miruta.actividades', null) ?? actividadesEjemplo());
   const [apagados, setApagados] = useState(() => leer('miruta.apagados', []));
   const [exclusiones, setExclusiones] = useState(() => leer('miruta.exclusiones', []));
 
   const guardarFormularios = (f) => {
-    setFormularios(f);
-    escribir('miruta.formularios', f);
+    const todos = { ...formulariosPorEmpresa, [empresaActual]: f };
+    setFormulariosPorEmpresa(todos);
+    escribir('miruta.formularios.porEmpresa', todos);
   };
   // Guarda solo una parte (p. ej. las pausas) sin tocar lo demás: cada parte tiene su propio permiso
   const guardarParte = (cambio) => guardarFormularios({ ...formularios, ...cambio });
