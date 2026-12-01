@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSesion } from '../context/SesionContext';
@@ -24,6 +25,8 @@ import SeguridadScreen from '../screens/SeguridadScreen';
 import CambiarPinScreen from '../screens/CambiarPinScreen';
 import LegalScreen from '../screens/LegalScreen';
 import TabsNavigator from './TabsNavigator';
+import CuentaSinServicioScreen from '../screens/CuentaSinServicioScreen';
+import { estadoCuenta, suscribirCuenta } from '../services/cuenta';
 
 const Stack = createNativeStackNavigator();
 
@@ -41,6 +44,10 @@ const pantallaPorPaso = {
 export default function AppNavigator() {
   const { paso } = useSesion();
   const { cargado, inicioCompleto } = useJornadaDia();
+  // Cuenta de la empresa suspendida o en histórico: el trabajador no tiene acceso (desde el primer día)
+  const [cuenta, setCuenta] = useState(estadoCuenta());
+  useEffect(() => suscribirCuenta(setCuenta), []);
+  if (paso === 'listo' && cuenta !== 'activa') return <CuentaSinServicioScreen estado={cuenta} />;
 
   if (paso === 'cargando' || (paso === 'listo' && !cargado)) {
     return (

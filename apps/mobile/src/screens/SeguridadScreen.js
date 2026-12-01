@@ -9,6 +9,7 @@ import { useDocumentos } from '../context/DocumentosContext';
 import { Permiso } from '../context/PermisosContext';
 import { CLAVES, borrarClave, guardar, leer } from '../services/almacen';
 import { simularSinSenal, sinSenalSimulada } from '../services/conexion';
+import { simularEstadoCuenta } from '../services/cuenta';
 import { useReportes } from '../context/ReportesContext';
 
 // Menú → Seguridad: cambiar la contraseña (PIN) y eliminar la cuenta (antes estaba en Mi perfil)
@@ -121,6 +122,12 @@ export default function SeguridadScreen({ navigation }) {
           </View>
           <Switch value={sinSenal} onValueChange={cambiarSenal} />
         </View>
+      )}
+
+      {config.modoDemo && (
+        <Pressable onPress={() => simularEstadoCuenta('suspendida')}>
+          <Text style={s.demo}>Simular que la empresa tiene la cuenta suspendida (solo en la demo)</Text>
+        </Pressable>
       )}
 
       {config.modoDemo && (

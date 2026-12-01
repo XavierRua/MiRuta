@@ -1,14 +1,32 @@
 import { useState } from 'react';
-import { FiDollarSign, FiLogIn, FiPause, FiPlay, FiPlus, FiSearch } from 'react-icons/fi';
+import {
+  FiArchive,
+  FiCheck,
+  FiDollarSign,
+  FiLogIn,
+  FiPause,
+  FiPlay,
+  FiPlus,
+  FiRotateCcw,
+  FiSearch,
+} from 'react-icons/fi';
 import EmpresaFormModal from '../components/empresas/EmpresaFormModal';
 import FichaEmpresa from '../components/empresas/FichaEmpresa';
 import PlanesPanel from '../components/empresas/PlanesPanel';
 import GastosPanel from '../components/empresas/GastosPanel';
 import AvisosPanel, { contarAvisos } from '../components/empresas/AvisosPanel';
 import { SolicitudItem } from '../components/empresas/Solicitudes';
-import SuspenderModal from '../components/empresas/SuspenderModal';
+import EstadoCuentaModal from '../components/empresas/EstadoCuentaModal';
 import { pesos } from '../config/planes';
-import { estadoEmpresa, fechaLarga, usePlataforma } from '../context/PlataformaContext';
+import {
+  consultaHasta,
+  documentosFaltantes,
+  estadoEmpresa,
+  fechaLarga,
+  grupoEmpresa,
+  tiempoSuspendida,
+  usePlataforma,
+} from '../context/PlataformaContext';
 import { useConfig } from '../context/ConfigContext';
 import { useSesion } from '../context/SesionContext';
 import { useBitacora } from '../context/BitacoraContext';
@@ -33,7 +51,7 @@ const texto = (v) => (v && typeof v === 'object' ? Object.values(v).filter(Boole
 // Panel del administrador de la aplicación: empresas (clientes), planes, solicitudes, gastos y avisos.
 export default function EmpresasScreen() {
   const plataforma = usePlataforma();
-  const { empresas, solicitudes, planDe, crearEmpresa, editarEmpresa } = plataforma;
+  const { empresas, solicitudes, documentos, planDe, crearEmpresa, editarEmpresa } = plataforma;
   const { guardarLogo } = useConfig();
   const { setEmpresaId, irA } = useSesion();
   const { registrar } = useBitacora();
@@ -42,14 +60,37 @@ export default function EmpresasScreen() {
   const [ficha, setFicha] = useState(null); // id de la empresa abierta
   const [pestanaFicha, setPestanaFicha] = useState('datos');
   const [buscar, setBuscar] = useState('');
+  const [grupo, setGrupo] = useState('activas'); // tarjeta elegida
+  const [orden, setOrden] = useState('antiguas'); // suspendidas: más tiempo primero
 
   const activos = (id) => api.getTrabajadores(id).filter((t) => t.celular).length;
   const cuenta = (...claves) => empresas.filter((e) => claves.includes(estadoEmpresa(e).clave)).length;
+  const enGrupo = (g) => empresas.filter((e) => grupoEmpresa(e) === g);
   const pendientes = solicitudes.filter((s) => s.estado === 'pendiente').length;
   const avisos = contarAvisos(plataforma);
-  const lista = empresas.filter((e) =>
-    `${e.nombre} ${e.acronimo} ${e.documento} ${e.administrador?.nombre}`.toLowerCase().includes(buscar.toLowerCase()),
-  );
+  const lista = enGrupo(grupo)
+    .filter((e) =>
+      `${e.nombre} ${e.acronimo} ${e.documento} ${e.administrador?.nombre}`
+        .toLowerCase()
+        .includes(buscar.toLowerCase()),
+    )
+    .sort((a, b) => {
+      if (grupo !== 'suspendidas') return 0;
+      const da = tiempoSuspendida(a)?.dias ?? 0;
+      const db = tiempoSuspendida(b)?.dias ?? 0;
+      return orden === 'antiguas' ? db - da : da - db;
+    });
+  const TARJETAS = [
+    [
+      'activas',
+      'Activas',
+      `${cuenta('prueba')} en prueba · ${cuenta('por_vencer', 'gracia')} por vencer o en días adicionales`,
+    ],
+    ['revision', 'En revisión', 'documentos u otros ajustes pendientes'],
+    ['suspendidas', 'Suspendidas', 'a mano, por falta de pago o fin de la prueba'],
+    ['historico', 'Histórico', 'clientes que ya no están (datos conservados)'],
+  ];
+  const accion = (e, a) => setCambioEstado({ empresa: e, accion: a });
 
   const entrar = (e) => {
     setEmpresaId(e.id);
@@ -57,7 +98,7 @@ export default function EmpresasScreen() {
     setFicha(null);
     irA('mapa');
   };
-  const [suspendiendo, setSuspendiendo] = useState(null); // empresa a suspender o reactivar
+  const [cambioEstado, setCambioEstado] = useState(null); // { empresa, accion }
   const abrir = (id, pestana) => {
     setVista('empresas');
     setPestanaFicha(pestana ?? 'datos');
@@ -134,30 +175,31 @@ export default function EmpresasScreen() {
 
       {vista === 'empresas' && (
         <>
-          <div className="kpis">
-            <div className="kpi">
-              <span>Empresas</span>
-              <strong>{empresas.length}</strong>
-            </div>
-            <div className="kpi">
-              <span>En prueba gratis</span>
-              <strong>{cuenta('prueba')}</strong>
-            </div>
-            <div className="kpi">
-              <span>Por vencer o días adicionales</span>
-              <strong className={cuenta('por_vencer', 'gracia') ? 'texto-danger' : ''}>
-                {cuenta('por_vencer', 'gracia')}
-              </strong>
-            </div>
-            <div className="kpi">
-              <span>Suspendidas</span>
-              <strong>{cuenta('suspendida')}</strong>
-            </div>
+          <div className="kpis tarjetas-grupo">
+            {TARJETAS.map(([id, texto, sub]) => (
+              <button
+                key={id}
+                className={`kpi grupo-${id} ${grupo === id ? 'elegida' : ''}`}
+                onClick={() => setGrupo(id)}
+              >
+                <span>{texto}</span>
+                <strong>{enGrupo(id).length}</strong>
+                <small>{sub}</small>
+              </button>
+            ))}
           </div>
 
           <section className="panel">
             <div className="panel-cab">
-              <h2>Empresas ({lista.length})</h2>
+              <h2>
+                {TARJETAS.find((t) => t[0] === grupo)[1]} ({lista.length})
+              </h2>
+              {grupo === 'suspendidas' && (
+                <select value={orden} onChange={(e) => setOrden(e.target.value)}>
+                  <option value="antiguas">Más tiempo suspendidas primero</option>
+                  <option value="recientes">Suspendidas más recientemente primero</option>
+                </select>
+              )}
               <label className="buscar-icono">
                 <FiSearch />
                 <input
@@ -213,8 +255,38 @@ export default function EmpresasScreen() {
                         <td>
                           <span className={`chip ${est.clase}`}>{est.texto}</span>
                           {est.hasta && <small className="bloque">hasta el {fechaLarga(est.hasta)}</small>}
+                          {grupo === 'suspendidas' && tiempoSuspendida(e) && (
+                            <small className="bloque texto-danger">
+                              {tiempoSuspendida(e).dias === 0
+                                ? 'Suspendida hoy'
+                                : `Suspendida hace ${tiempoSuspendida(e).dias} ${tiempoSuspendida(e).dias === 1 ? 'día' : 'días'}`}{' '}
+                              (desde el {fechaLarga(tiempoSuspendida(e).desde)})
+                            </small>
+                          )}
+                          {grupo === 'suspendidas' && consultaHasta(e) && (
+                            <small className="bloque">
+                              {consultaHasta(e) >= new Date().toISOString().slice(0, 10)
+                                ? `Consulta del administrador hasta el ${fechaLarga(consultaHasta(e))}`
+                                : 'Acceso de consulta vencido: nadie de la empresa entra'}
+                            </small>
+                          )}
                           {e.suspendidaManual && e.suspension?.motivo && (
-                            <small className="bloque texto-danger">{e.suspension.motivo}</small>
+                            <small className="bloque">{e.suspension.motivo}</small>
+                          )}
+                          {grupo === 'revision' && (
+                            <small className="bloque">
+                              {e.revision?.motivo} · desde el {fechaLarga(e.revision?.fecha?.slice(0, 10))}
+                            </small>
+                          )}
+                          {grupo === 'revision' && documentosFaltantes(e, documentos).length > 0 && (
+                            <small className="bloque texto-danger">
+                              Falta: {documentosFaltantes(e, documentos).join(', ')}
+                            </small>
+                          )}
+                          {grupo === 'historico' && (
+                            <small className="bloque">
+                              Desde el {fechaLarga(e.historico?.fecha?.slice(0, 10))} · {e.historico?.motivo}
+                            </small>
                           )}
                         </td>
                         <td className="acciones-fila">
@@ -225,21 +297,58 @@ export default function EmpresasScreen() {
                           >
                             <FiDollarSign /> Ficha
                           </button>
-                          {e.suspendidaManual ? (
+                          {grupo === 'activas' && (
+                            <>
+                              <button
+                                className="btn peq"
+                                onClick={() => accion(e, 'revision')}
+                                title="Poner en revisión (con o sin acceso)"
+                              >
+                                <FiSearch /> Revisión
+                              </button>
+                              <button
+                                className="btn peq"
+                                onClick={() => accion(e, 'suspender')}
+                                title="Suspender a mano (pide confirmación y motivo)"
+                              >
+                                <FiPause /> Suspender
+                              </button>
+                            </>
+                          )}
+                          {grupo === 'revision' && (
                             <button
                               className="btn peq"
-                              onClick={() => setSuspendiendo(e)}
+                              onClick={() => accion(e, 'aprobar')}
+                              title="Aprobar la revisión: vuelve a Activas"
+                            >
+                              <FiCheck /> Aprobar
+                            </button>
+                          )}
+                          {grupo === 'suspendidas' && e.suspendidaManual && (
+                            <button
+                              className="btn peq"
+                              onClick={() => accion(e, 'reactivar')}
                               title="Reactivar la empresa (pide una nota)"
                             >
                               <FiPlay /> Reactivar
                             </button>
-                          ) : (
+                          )}
+                          {grupo === 'suspendidas' && (
                             <button
                               className="btn peq"
-                              onClick={() => setSuspendiendo(e)}
-                              title="Suspender a mano (pide confirmación y motivo)"
+                              onClick={() => accion(e, 'historico')}
+                              title="Pasar a histórico (datos conservados)"
                             >
-                              <FiPause /> Suspender
+                              <FiArchive /> Histórico
+                            </button>
+                          )}
+                          {grupo === 'historico' && (
+                            <button
+                              className="btn peq"
+                              onClick={() => accion(e, 'restablecer')}
+                              title="Restablecer: pasa a En revisión sin acceso"
+                            >
+                              <FiRotateCcw /> Restablecer
                             </button>
                           )}
                           <button
@@ -253,14 +362,22 @@ export default function EmpresasScreen() {
                       </tr>
                     );
                   })}
+                  {lista.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="vacio">
+                        No hay empresas en esta tarjeta.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
             <small className="nota">
               Todos los planes tienen todas las funciones; solo cambia el número de trabajadores activos. Sin pago:
-              avisos (3 días antes, el último día y al suspender), días adicionales según cada cliente y luego
-              suspensión (la web queda solo para consultar y la app no registra; los datos no se borran). Cada entrada a
-              una empresa queda en su bitácora.
+              avisos (3 días antes, el último día y al suspender) y días adicionales según cada cliente. Suspendida: los
+              trabajadores y los perfiles quedan sin acceso desde el primer día; el administrador de la empresa solo
+              consulta y descarga durante los días de consulta (30 por defecto). Histórico: nadie de la empresa entra.
+              Los datos no se borran. Cada entrada tuya a una empresa queda en su bitácora.
             </small>
           </section>
         </>
@@ -296,7 +413,13 @@ export default function EmpresasScreen() {
           onEntrar={entrar}
         />
       )}
-      {suspendiendo && <SuspenderModal empresa={suspendiendo} onCerrar={() => setSuspendiendo(null)} />}
+      {cambioEstado && (
+        <EstadoCuentaModal
+          empresa={cambioEstado.empresa}
+          accion={cambioEstado.accion}
+          onCerrar={() => setCambioEstado(null)}
+        />
+      )}
       {editando && <EmpresaFormModal empresa={editando} onCerrar={() => setEditando(null)} onGuardar={guardar} />}
     </div>
   );

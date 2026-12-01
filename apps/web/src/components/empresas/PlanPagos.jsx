@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { FiArrowUp, FiCheck, FiDollarSign, FiX } from 'react-icons/fi';
 import Modal from '../Modal';
-import { pesos } from '../../config/planes';
+import { ACCIONES_CUENTA } from './EstadoCuentaModal';
+import { DIAS_CONSULTA_DEFECTO, pesos } from '../../config/planes';
 import {
   diferenciaAnual,
   estadoEmpresa,
@@ -23,7 +24,11 @@ export default function PlanPagos({ empresa: e, editable }) {
   const { registrar } = useBitacora();
   const [cambiando, setCambiando] = useState(false);
   const [pagando, setPagando] = useState(false);
-  const [dias, setDias] = useState({ diasPrueba: e.diasPrueba ?? 0, diasAdicionales: e.diasAdicionales ?? 0 });
+  const [dias, setDias] = useState({
+    diasPrueba: e.diasPrueba ?? 0,
+    diasAdicionales: e.diasAdicionales ?? 0,
+    diasConsulta: e.diasConsulta ?? DIAS_CONSULTA_DEFECTO,
+  });
   const est = estadoEmpresa(e);
   const plan = planDe(e);
   const activos = api.getTrabajadores(e.id).filter((t) => t.celular).length;
@@ -31,13 +36,17 @@ export default function PlanPagos({ empresa: e, editable }) {
   const nombrePlan = (id) => planes.find((p) => p.id === id)?.nombre ?? '—';
 
   const guardarDias = () => {
-    const cambio = { diasPrueba: Number(dias.diasPrueba) || 0, diasAdicionales: Number(dias.diasAdicionales) || 0 };
+    const cambio = {
+      diasPrueba: Number(dias.diasPrueba) || 0,
+      diasAdicionales: Number(dias.diasAdicionales) || 0,
+      diasConsulta: Number(dias.diasConsulta) || 0,
+    };
     editarEmpresa(e.id, cambio);
     registrar({
-      accion: 'Cambió los días de prueba o adicionales',
+      accion: 'Cambió los días de prueba, adicionales o de consulta',
       detalle: e.nombre,
-      antes: `Prueba ${e.diasPrueba} días · adicionales ${e.diasAdicionales} días`,
-      despues: `Prueba ${cambio.diasPrueba} días · adicionales ${cambio.diasAdicionales} días`,
+      antes: `Prueba ${e.diasPrueba} · adicionales ${e.diasAdicionales} · consulta ${e.diasConsulta ?? DIAS_CONSULTA_DEFECTO} días`,
+      despues: `Prueba ${cambio.diasPrueba} · adicionales ${cambio.diasAdicionales} · consulta ${cambio.diasConsulta} días`,
       empresa: e.id,
     });
   };
@@ -78,6 +87,18 @@ export default function PlanPagos({ empresa: e, editable }) {
           . Motivo: {e.suspension?.motivo ?? 'sin motivo registrado'}.
         </div>
       )}
+      {e.situacion === 'revision' && (
+        <div className="aviso advertencia">
+          <strong>En revisión{e.revision?.conAcceso ? ' (con acceso)' : ' (sin acceso)'}</strong> desde el{' '}
+          {new Date(e.revision?.fecha).toLocaleDateString('es-CO')}. {e.revision?.motivo}
+        </div>
+      )}
+      {e.situacion === 'historico' && (
+        <div className="aviso info">
+          <strong>En histórico</strong> desde el {new Date(e.historico?.fecha).toLocaleDateString('es-CO')}. Motivo:{' '}
+          {e.historico?.motivo}
+        </div>
+      )}
       {e.planPendiente && (
         <div className="aviso advertencia">
           Subió a <strong>{nombrePlan(e.planPendiente.planId)}</strong>: falta el pago de la diferencia,{' '}
@@ -102,7 +123,7 @@ export default function PlanPagos({ empresa: e, editable }) {
         </div>
       )}
 
-      <h3 className="subtitulo">Prueba gratis y días adicionales</h3>
+      <h3 className="subtitulo">Prueba gratis, días adicionales y días de consulta</h3>
       {editable ? (
         <div className="fila-dias">
           <label>
@@ -125,9 +146,23 @@ export default function PlanPagos({ empresa: e, editable }) {
               onChange={(x) => setDias({ ...dias, diasAdicionales: x.target.value })}
             />
           </label>
+          <label>
+            Días de consulta si se suspende
+            <input
+              type="number"
+              min={0}
+              max={180}
+              value={dias.diasConsulta}
+              onChange={(x) => setDias({ ...dias, diasConsulta: x.target.value })}
+            />
+          </label>
           <button
             className="btn"
-            disabled={Number(dias.diasPrueba) === e.diasPrueba && Number(dias.diasAdicionales) === e.diasAdicionales}
+            disabled={
+              Number(dias.diasPrueba) === e.diasPrueba &&
+              Number(dias.diasAdicionales) === e.diasAdicionales &&
+              Number(dias.diasConsulta) === (e.diasConsulta ?? DIAS_CONSULTA_DEFECTO)
+            }
             onClick={guardarDias}
           >
             <FiCheck /> Guardar
@@ -136,12 +171,15 @@ export default function PlanPagos({ empresa: e, editable }) {
       ) : (
         <p>
           Prueba gratis: {e.diasPrueba} días (desde el {fechaLarga(e.creadaEn)}). Días adicionales después de vencer el
-          pago: {e.diasAdicionales}.
+          pago: {e.diasAdicionales}. Si la cuenta se suspende, el administrador puede entrar a consultar y descargar{' '}
+          {e.diasConsulta ?? DIAS_CONSULTA_DEFECTO} días.
         </p>
       )}
       <small className="nota">
         Avisos al cliente y a MiRuta: 3 días antes, el último día y al suspender (prueba y días adicionales), y 7 días
-        antes de vencer el pago.
+        antes de vencer el pago. Días de consulta: si la cuenta se suspende, solo el administrador de la empresa entra a
+        consultar y descargar durante ese tiempo; los demás perfiles y los trabajadores quedan sin acceso desde el
+        primer día. En histórico, nadie entra.
       </small>
 
       <h3 className="subtitulo">Pagos ({propios.length})</h3>
@@ -177,7 +215,7 @@ export default function PlanPagos({ empresa: e, editable }) {
 
       {(e.suspensiones ?? []).length > 0 && (
         <>
-          <h3 className="subtitulo">Suspensiones y reactivaciones ({e.suspensiones.length})</h3>
+          <h3 className="subtitulo">Cambios de estado de la cuenta ({e.suspensiones.length})</h3>
           <table>
             <thead>
               <tr>
@@ -200,9 +238,15 @@ export default function PlanPagos({ empresa: e, editable }) {
                     })}
                   </td>
                   <td>
-                    <span className={`chip ${x.tipo === 'suspendio' ? 'danger' : 'ok'}`}>
-                      {x.tipo === 'suspendio' ? 'Suspendió' : 'Reactivó'}
-                    </span>
+                    {(() => {
+                      const a = ACCIONES_CUENTA[{ suspendio: 'suspender', reactivo: 'reactivar' }[x.tipo] ?? x.tipo];
+                      return (
+                        <span className={`chip ${a?.clase ?? 'muted'}`}>
+                          {a?.historial ?? x.tipo}
+                          {x.tipo === 'revision' && !x.conAcceso ? ' · sin acceso' : ''}
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td>{x.motivo}</td>
                   <td>{x.por}</td>

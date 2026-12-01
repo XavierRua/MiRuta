@@ -17,6 +17,8 @@ export const PLANES_INICIALES = [
 // Valores sugeridos al crear una empresa (se pueden cambiar en cada una)
 export const DIAS_PRUEBA_DEFECTO = 15;
 export const DIAS_ADICIONALES_DEFECTO = 5;
+// Suspendida: días que el administrador de la empresa puede entrar a consultar y descargar (luego, nadie)
+export const DIAS_CONSULTA_DEFECTO = 30;
 export const DIAS_AVISO_PAGO = 7; // aviso de pago antes del vencimiento
 export const DIAS_AVISO_FIN = 3; // aviso de fin de la prueba o de los días adicionales
 

@@ -272,3 +272,18 @@ Revisión de la pestaña **Empresas y planes** de la web. Todo esto lo maneja **
 - Además de la suspensión automática (fin de la prueba o de los días adicionales sin pago), el administrador de la aplicación puede **suspender a mano**: incumplimiento del contrato, pausa pedida por el cliente, terminación del contrato, pago reversado o seguridad.
 - Pide **confirmación** y **motivo obligatorio**; al **reactivar**, una nota. Todo queda en la bitácora y en el historial de la empresa (Plan y pagos).
 - El cliente ve arriba en su web: "Cuenta suspendida por MiRuta. Motivo: …". Efectos iguales a la automática: la web solo consulta, la app no registra y los datos no se borran.
+
+### 9. Tarjetas de empresas: Activas, En revisión, Suspendidas e Histórico
+- En **Empresas y planes → Empresas**, cuatro tarjetas filtran la lista. Activas incluye prueba, al día, por vencer y días adicionales.
+- **En revisión**: documentación incompleta, cuenta que vuelve del histórico u otro ajuste. Al ponerla en revisión se elige **con acceso** (la empresa sigue trabajando y ve el aviso) o **sin acceso** (web solo consulta, app no registra). Se muestra qué documentos faltan. Se sale con **Aprobar**.
+- **Histórico**: clientes que ya no están. **Solo una empresa suspendida** pasa a histórico, de forma **manual**. Sale del selector de empresa; los datos se conservan. **Restablecer** la pasa a **En revisión sin acceso**.
+- En Suspendidas se ve **cuánto tiempo lleva suspendida** y se puede ordenar por eso.
+- Todo pide motivo y queda en el historial de la cuenta y en la bitácora.
+- **Historial de cada empresa** en su ficha (filtros por tipo, fechas y texto; Excel y PDF). En la Bitácora, el administrador de la aplicación filtra por empresa (también de histórico), "Solo plataforma", tipo y "Todo".
+- En el menú, **Empresas y planes** se ve en **morado** con la etiqueta "Solo tú".
+
+### 10. Quién entra cuando la cuenta está suspendida o en histórico
+- **Histórico**: nadie de la empresa entra desde el primer día (ni la web ni la app). Solo el administrador de la aplicación ve la empresa.
+- **Suspendida**: los **trabajadores** (app) y los **perfiles** distintos al administrador quedan **sin acceso desde el primer día**. El **administrador de la empresa** entra **solo a consultar y descargar** durante los **días de consulta**: **30 por defecto**, cambiables en cada empresa por el administrador de la aplicación (ficha → Plan y pagos). El aviso le dice la fecha límite. Vencido el plazo, nadie de la empresa entra, aunque siga en Suspendidas ("Acceso de consulta vencido").
+- **En revisión sin acceso**: todos solo consultan. Al reactivar o aprobar, todo vuelve a la normalidad.
+- Con Supabase: `acceso_usuario()` y `mi_empresa()` (0022) aplican la regla en el servidor; la app muestra "Cuenta suspendida" o "Sin servicio".

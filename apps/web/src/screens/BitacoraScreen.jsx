@@ -3,6 +3,9 @@ import { FiDownload, FiFileText, FiLock } from 'react-icons/fi';
 import FiltroPeriodo, { periodoInicial } from '../components/FiltroPeriodo';
 import { useBitacora } from '../context/BitacoraContext';
 import { useSesion } from '../context/SesionContext';
+import { usePermisos } from '../context/PermisosContext';
+import { usePlataforma } from '../context/PlataformaContext';
+import { TIPOS_BITACORA, tipoDe } from '../components/empresas/HistorialEmpresa';
 import { descargarExcel, descargarPdf } from '../utils/exportar';
 import { deTextoFecha, validarRango } from '../utils/fechas';
 
@@ -14,12 +17,26 @@ const hora = (iso) =>
 export default function BitacoraScreen() {
   const { registros } = useBitacora();
   const { empresaId } = useSesion();
+  const { esPlataforma } = usePermisos();
+  const { empresas } = usePlataforma();
   const [filtro, setFiltro] = useState(periodoInicial('Semana'));
+  const [todo, setTodo] = useState(false); // todo el historial, sin fechas
+  // Administrador de la aplicación: elegir la empresa (también las de histórico), todas o solo la plataforma
+  const [deQuien, setDeQuien] = useState('actual');
+  const [tipo, setTipo] = useState('');
+  const nombreEmpresa = (id) => {
+    if (!id) return 'Plataforma';
+    const e = empresas.find((x) => x.id === id);
+    return e ? e.acronimo || e.nombre : id;
+  };
   const [quien, setQuien] = useState('');
   const [texto, setTexto] = useState('');
-  const error = validarRango(filtro.desde, filtro.hasta);
+  const error = todo ? null : validarRango(filtro.desde, filtro.hasta);
 
-  const deEmpresa = registros.filter((r) => r.empresaId === empresaId);
+  const objetivo = !esPlataforma || deQuien === 'actual' ? empresaId : deQuien;
+  const deEmpresa = registros.filter((r) =>
+    objetivo === 'todas' ? true : objetivo === 'plataforma' ? !r.empresaId : r.empresaId === objetivo,
+  );
   const personas = [...new Set(deEmpresa.map((r) => r.quien))].sort();
   const lista = useMemo(() => {
     if (error) return [];
@@ -29,17 +46,28 @@ export default function BitacoraScreen() {
     return deEmpresa.filter((r) => {
       const f = new Date(r.fecha);
       return (
-        f >= desde &&
-        f <= hasta &&
+        (todo || (f >= desde && f <= hasta)) &&
+        (!tipo || tipoDe(r) === tipo) &&
         (!quien || r.quien === quien) &&
         (!t || `${r.accion} ${r.detalle} ${r.antes ?? ''} ${r.despues ?? ''}`.toLowerCase().includes(t))
       );
     });
-  }, [deEmpresa.length, filtro, quien, texto, error, empresaId]);
+  }, [deEmpresa.length, filtro, quien, texto, error, objetivo, todo, tipo]);
 
-  const columnas = ['Fecha y hora', 'Quién', 'Perfil', 'Qué hizo', 'Detalle', 'Antes', 'Después'];
+  const conEmpresa = objetivo === 'todas';
+  const columnas = [
+    'Fecha y hora',
+    ...(conEmpresa ? ['Empresa'] : []),
+    'Quién',
+    'Perfil',
+    'Qué hizo',
+    'Detalle',
+    'Antes',
+    'Después',
+  ];
   const filas = lista.map((r) => [
     hora(r.fecha),
+    ...(conEmpresa ? [nombreEmpresa(r.empresaId)] : []),
     r.quien,
     r.perfil,
     r.accion,
@@ -50,8 +78,43 @@ export default function BitacoraScreen() {
 
   return (
     <div className="pagina">
+      {esPlataforma && (
+        <div className="barra">
+          <label className="campo-fecha">
+            Empresa
+            <select value={deQuien} onChange={(e) => setDeQuien(e.target.value)}>
+              <option value="actual">La que está abierta ({nombreEmpresa(empresaId)})</option>
+              <option value="todas">Todas las empresas</option>
+              <option value="plataforma">Solo plataforma (planes y gastos)</option>
+              {empresas.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.acronimo || e.nombre}
+                  {e.situacion === 'historico' ? ' (histórico)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            <option value="">Todos los tipos</option>
+            {TIPOS_BITACORA.map(([id, t]) => (
+              <option key={id} value={id}>
+                {t}
+              </option>
+            ))}
+            <option value="otros">Otros</option>
+          </select>
+        </div>
+      )}
       <div className="barra">
-        <FiltroPeriodo valor={filtro} onCambiar={setFiltro} error={error} />
+        <div className="segmentos">
+          <button className={todo ? 'activo' : ''} onClick={() => setTodo(true)}>
+            Todo
+          </button>
+          <button className={!todo ? 'activo' : ''} onClick={() => setTodo(false)}>
+            Por fechas
+          </button>
+        </div>
+        {!todo && <FiltroPeriodo valor={filtro} onCambiar={setFiltro} error={error} />}
         <select value={quien} onChange={(e) => setQuien(e.target.value)}>
           <option value="">Todas las personas</option>
           {personas.map((p) => (
@@ -94,6 +157,7 @@ export default function BitacoraScreen() {
               {lista.slice(0, 500).map((r) => (
                 <tr key={r.id}>
                   <td>{hora(r.fecha)}</td>
+                  {conEmpresa && <td>{nombreEmpresa(r.empresaId)}</td>}
                   <td>
                     <strong>{r.quien}</strong>
                   </td>
@@ -106,7 +170,7 @@ export default function BitacoraScreen() {
               ))}
               {lista.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="vacio">
+                  <td colSpan={columnas.length} className="vacio">
                     Sin cambios en este período.
                   </td>
                 </tr>

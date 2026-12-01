@@ -1,7 +1,9 @@
 import { createContext, useContext, useState } from 'react';
 import { aTextoFecha } from '../utils/fechas';
 import {
+  DOCUMENTOS_POR_TIPO,
   DIAS_ADICIONALES_DEFECTO,
+  DIAS_CONSULTA_DEFECTO,
   DIAS_AVISO_FIN,
   DIAS_AVISO_PAGO,
   DIAS_PRUEBA_DEFECTO,
@@ -41,8 +43,90 @@ const normal = (v) =>
     .replace(/[^a-z0-9]/g, '');
 
 // ---------- Estado de la empresa ----------
-// prueba · activa · por_vencer (faltan 7 días o menos de lo pagado) · gracia (días adicionales) · suspendida
+// Situación de la cuenta (la decide el administrador de la aplicación):
+//   normal · revision (con o sin acceso) · historico (cliente que ya no está; datos conservados)
+// Estado por pago: prueba · activa · por_vencer (7 días o menos) · gracia (días adicionales) · suspendida
 export function estadoEmpresa(e, hoy = aTextoFecha(new Date())) {
+  if (e.situacion === 'historico') {
+    return {
+      clave: 'historico',
+      texto: 'Histórico',
+      clase: 'muted',
+      bloqueada: true,
+      desde: e.historico?.fecha?.slice(0, 10),
+    };
+  }
+  const pago = estadoPago(e, hoy);
+  if (e.situacion === 'revision') {
+    const conAcceso = !!e.revision?.conAcceso;
+    return {
+      clave: 'revision',
+      texto: conAcceso ? 'En revisión' : 'En revisión · sin acceso',
+      clase: 'warn',
+      conAcceso,
+      bloqueada: !conAcceso || pago.clave === 'suspendida',
+      pago,
+    };
+  }
+  return { ...pago, bloqueada: pago.clave === 'suspendida' };
+}
+
+// Tarjeta en la que aparece la empresa: activas · revision · suspendidas · historico
+export function grupoEmpresa(e, hoy = aTextoFecha(new Date())) {
+  const est = estadoEmpresa(e, hoy);
+  if (est.clave === 'historico') return 'historico';
+  if (est.clave === 'revision') return 'revision';
+  if (est.clave === 'suspendida') return 'suspendidas';
+  return 'activas';
+}
+
+// Desde cuándo está suspendida (texto AAAA-MM-DD) y cuántos días lleva
+export function tiempoSuspendida(e, hoy = aTextoFecha(new Date())) {
+  const est = estadoPago(e, hoy);
+  if (est.clave !== 'suspendida') return null;
+  const desde = e.suspendidaManual ? e.suspension?.fecha?.slice(0, 10) : est.desde;
+  return desde ? { desde, dias: diasEntre(desde, hoy) } : null;
+}
+
+// Quién de la empresa puede entrar (tipo: 'admin' o 'perfil'; los trabajadores siguen la misma regla que 'perfil'):
+//   total · consulta (solo ver y descargar) · ninguno
+//   · Histórico: nadie desde el primer día.
+//   · Suspendida: solo el administrador de la empresa, a consultar y descargar, durante los días de consulta
+//     (30 por defecto, cambiables por empresa); los demás perfiles y los trabajadores, sin acceso desde el primer día.
+//   · En revisión sin acceso: todos solo consultan.
+export function accesoEmpresa(e, tipo, hoy = aTextoFecha(new Date())) {
+  if (!e || tipo === 'plataforma') return { nivel: 'total' };
+  const est = estadoEmpresa(e, hoy);
+  if (est.clave === 'historico') return { nivel: 'ninguno', motivo: 'historico' };
+  const susp = tiempoSuspendida(e, hoy);
+  if (susp) {
+    const hasta = sumarDias(susp.desde, (e.diasConsulta ?? DIAS_CONSULTA_DEFECTO) - 1);
+    if (tipo !== 'admin') return { nivel: 'ninguno', motivo: 'suspendida', hasta };
+    return hoy <= hasta
+      ? { nivel: 'consulta', motivo: 'suspendida', hasta }
+      : { nivel: 'ninguno', motivo: 'vencido', hasta };
+  }
+  if (est.clave === 'revision' && !est.conAcceso) return { nivel: 'consulta', motivo: 'revision' };
+  return { nivel: 'total' };
+}
+
+// Hasta cuándo puede consultar el administrador de una empresa suspendida
+export function consultaHasta(e, hoy = aTextoFecha(new Date())) {
+  const susp = tiempoSuspendida(e, hoy);
+  return susp ? sumarDias(susp.desde, (e.diasConsulta ?? DIAS_CONSULTA_DEFECTO) - 1) : null;
+}
+
+// Documentos que faltan o están vencidos (para "En revisión")
+export function documentosFaltantes(e, documentos, hoy = aTextoFecha(new Date())) {
+  const propios = documentos.filter((d) => d.empresaId === e.id);
+  const faltan = (DOCUMENTOS_POR_TIPO[e.tipo] ?? DOCUMENTOS_POR_TIPO.juridica)
+    .filter((p) => !propios.some((d) => d.clave === p.clave && d.versiones.length))
+    .map((p) => p.nombre);
+  const vencidos = propios.filter((d) => d.vence && d.vence < hoy).map((d) => `${d.nombre} (vencido)`);
+  return [...faltan, ...vencidos];
+}
+
+function estadoPago(e, hoy) {
   if (e.suspendidaManual) return { clave: 'suspendida', texto: 'Suspendida', clase: 'danger', motivo: 'manual' };
   if (!e.pagadoHasta) {
     const hasta = sumarDias(e.creadaEn, Math.max(0, e.diasPrueba ?? 0) - 1);
@@ -80,6 +164,7 @@ export function estadoEmpresa(e, hoy = aTextoFecha(new Date())) {
 // Avisos de una empresa para hoy (al cliente y al administrador de la aplicación):
 // prueba y días adicionales → 3 días antes, el último día y al suspender; pago → 7 días antes.
 export function avisosEmpresa(e, hoy = aTextoFecha(new Date())) {
+  if (e.situacion === 'historico' || e.situacion === 'revision') return [];
   const est = estadoEmpresa(e, hoy);
   const que = est.clave === 'prueba' ? 'la prueba gratis' : 'los días adicionales';
   if ((est.clave === 'prueba' || est.clave === 'gracia') && est.restantes <= DIAS_AVISO_FIN) {
@@ -285,6 +370,39 @@ function ejemplo() {
       suspendidaManual: false,
     },
   ];
+  empresas.push({
+    ...empresas[2],
+    id: 'e4',
+    tipo: 'juridica',
+    nombre: 'Logística del Norte S.A.S.',
+    acronimo: 'LogiNorte',
+    documento: '900777888',
+    dv: '2',
+    direccion: 'Calle 80 # 65-20',
+    municipio: 'Medellín',
+    correoEmpresa: 'info@loginorte.co',
+    correoFacturacion: 'info@loginorte.co',
+    telefono: '604 222 3344',
+    representante: { nombre: 'Sandra Ríos', cedula: '43999111', correo: 'gerencia@loginorte.co' },
+    administrador: {
+      nombre: 'Sandra Ríos',
+      cedula: '43999111',
+      cargo: 'Gerente',
+      telefono: '300 999 1122',
+      correo: 'gerencia@loginorte.co',
+    },
+    planId: 'p6',
+    planTrabajadores: 6,
+    precio: precio('p6'),
+    creadaEn: '2026-03-01',
+    pagadoHasta: '2026-07-31',
+    suspendidaManual: false,
+    situacion: 'historico',
+    historico: { motivo: 'Terminó el contrato y no renovó', fecha: '2026-09-10T10:00:00', por: 'Xavier Rúa' },
+    suspensiones: [
+      { tipo: 'historico', motivo: 'Terminó el contrato y no renovó', fecha: '2026-09-10T10:00:00', por: 'Xavier Rúa' },
+    ],
+  });
   const version = (dias, nombre, quien) => ({
     id: nuevoId('v'),
     archivo: nombre,
@@ -494,6 +612,7 @@ export function PlataformaProvider({ children }) {
       ciclo: 'mensual',
       diasPrueba: DIAS_PRUEBA_DEFECTO,
       diasAdicionales: DIAS_ADICIONALES_DEFECTO,
+      diasConsulta: DIAS_CONSULTA_DEFECTO,
       ...d,
       planTrabajadores: plan?.trabajadores ?? 0,
       precio: { mensual: plan?.mensual ?? 0, anual: plan?.anual ?? null },
@@ -501,23 +620,34 @@ export function PlataformaProvider({ children }) {
     guardar((s) => ({ empresas: [...s.empresas, nueva] }));
     return nueva;
   };
-  // Suspensión manual (incumplimiento, pausa pedida por el cliente, seguridad…): motivo obligatorio e historial.
-  // El cliente ve el motivo arriba en su web.
-  const suspenderEmpresa = (id, suspender, motivo, quien) =>
+  // Cambios de estado de la cuenta, siempre con motivo (queda el historial en la empresa y en la bitácora):
+  //   suspender · reactivar · revision (con o sin acceso) · aprobar (sale de revisión)
+  //   historico (solo si está suspendida) · restablecer (del histórico pasa a revisión sin acceso)
+  const cambiarEstadoCuenta = (id, accion, motivo, quien, conAcceso = true) =>
     guardar((s) => ({
-      empresas: s.empresas.map((e) =>
-        e.id === id
-          ? {
-              ...e,
-              suspendidaManual: suspender,
-              suspension: suspender ? { motivo, fecha: ahora(), por: quien } : null,
-              suspensiones: [
-                { tipo: suspender ? 'suspendio' : 'reactivo', motivo, fecha: ahora(), por: quien },
-                ...(e.suspensiones ?? []),
-              ],
-            }
-          : e,
-      ),
+      empresas: s.empresas.map((e) => {
+        if (e.id !== id) return e;
+        const fecha = ahora();
+        const cambio = {
+          suspender: { suspendidaManual: true, suspension: { motivo, fecha, por: quien } },
+          reactivar: { suspendidaManual: false, suspension: null },
+          revision: { situacion: 'revision', revision: { motivo, conAcceso, fecha, por: quien } },
+          aprobar: { situacion: 'normal', revision: null },
+          historico: { situacion: 'historico', historico: { motivo, fecha, por: quien } },
+          restablecer: {
+            situacion: 'revision',
+            historico: null,
+            suspendidaManual: false,
+            suspension: null,
+            revision: { motivo, conAcceso: false, fecha, por: quien },
+          },
+        }[accion];
+        return {
+          ...e,
+          ...cambio,
+          suspensiones: [{ tipo: accion, motivo, fecha, por: quien, conAcceso }, ...(e.suspensiones ?? [])],
+        };
+      }),
     }));
   const editarEmpresa = (id, cambio) =>
     guardar((s) => ({ empresas: s.empresas.map((e) => (e.id === id ? { ...e, ...cambio } : e)) }));
@@ -710,7 +840,7 @@ export function PlataformaProvider({ children }) {
         planDe,
         crearEmpresa,
         editarEmpresa,
-        suspenderEmpresa,
+        cambiarEstadoCuenta,
         guardarPlan,
         cambiarPlan,
         registrarPago,

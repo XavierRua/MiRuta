@@ -55,11 +55,14 @@ export default function Sidebar() {
         {esPlataforma ? (
           <div className="select-wrap">
             <select value={empresaId} onChange={(e) => cambiarEmpresa(e.target.value)}>
-              {empresas.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.acronimo || e.nombre}
-                </option>
-              ))}
+              {/* Las empresas en histórico no aparecen (salvo la que está abierta) */}
+              {empresas
+                .filter((e) => e.situacion !== 'historico' || e.id === empresaId)
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.acronimo || e.nombre}
+                  </option>
+                ))}
             </select>
             <FiChevronDown />
           </div>
@@ -76,10 +79,16 @@ export default function Sidebar() {
       )}
 
       <nav>
-        {visibles.map(({ id, texto, Icono }) => (
-          <button key={id} className={pantalla === id ? 'activo' : ''} onClick={() => irA(id)}>
+        {visibles.map(({ id, texto, Icono, soloPlataforma }) => (
+          <button
+            key={id}
+            className={`${pantalla === id ? 'activo' : ''} ${soloPlataforma ? 'solo-plataforma' : ''}`}
+            onClick={() => irA(id)}
+            title={soloPlataforma ? 'Solo la ve el administrador de la aplicación' : undefined}
+          >
             <Icono />
             <span>{texto}</span>
+            {soloPlataforma && <em className="solo-tu">Solo tú</em>}
             {id === 'alertas' && abiertas > 0 && <em className="contador">{abiertas}</em>}
           </button>
         ))}

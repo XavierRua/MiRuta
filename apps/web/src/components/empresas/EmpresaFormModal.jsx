@@ -6,6 +6,7 @@ import { CamposAdministrador, erroresAdministrador } from './Solicitudes';
 import {
   DEPARTAMENTOS,
   DIAS_ADICIONALES_DEFECTO,
+  DIAS_CONSULTA_DEFECTO,
   DIAS_PRUEBA_DEFECTO,
   MUNICIPIOS_SUGERIDOS,
   digitoVerificacion,
@@ -45,6 +46,7 @@ export default function EmpresaFormModal({ empresa = {}, onCerrar, onGuardar }) 
     planId: empresa.planId ?? 'p4',
     diasPrueba: empresa.diasPrueba ?? DIAS_PRUEBA_DEFECTO,
     diasAdicionales: empresa.diasAdicionales ?? DIAS_ADICIONALES_DEFECTO,
+    diasConsulta: empresa.diasConsulta ?? DIAS_CONSULTA_DEFECTO,
   });
   const [logo, setLogo] = useState(undefined);
   const [errorLogo, setErrorLogo] = useState(null);
@@ -126,6 +128,7 @@ export default function EmpresaFormModal({ empresa = {}, onCerrar, onGuardar }) 
                   documento: digitos(f.documento),
                   diasPrueba: Number(f.diasPrueba) || 0,
                   diasAdicionales: Number(f.diasAdicionales) || 0,
+                  diasConsulta: Number(f.diasConsulta) || 0,
                 },
                 logo,
               )
@@ -322,7 +325,7 @@ export default function EmpresaFormModal({ empresa = {}, onCerrar, onGuardar }) 
         {nueva && (
           <section>
             <h3 className="subtitulo">Plan y prueba gratis</h3>
-            <div className="grid-3">
+            <div className="grid-4">
               <label>
                 Plan
                 <select value={f.planId} onChange={campo('planId')}>
@@ -342,6 +345,10 @@ export default function EmpresaFormModal({ empresa = {}, onCerrar, onGuardar }) 
               <label>
                 Días adicionales al vencer el pago
                 <input type="number" min={0} max={60} value={f.diasAdicionales} onChange={campo('diasAdicionales')} />
+              </label>
+              <label>
+                Días de consulta si se suspende
+                <input type="number" min={0} max={180} value={f.diasConsulta} onChange={campo('diasConsulta')} />
               </label>
             </div>
             <small className="nota">

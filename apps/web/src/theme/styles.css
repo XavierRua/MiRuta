@@ -2412,3 +2412,126 @@ label.check {
 .enlace-archivo:hover {
   text-decoration: underline;
 }
+
+/* ---------- Opción del menú que solo ve el administrador de la aplicación (morado) ---------- */
+nav button.solo-plataforma svg {
+  color: #a78bfa;
+}
+nav button.solo-plataforma.activo {
+  background: #7c3aed;
+}
+nav button.solo-plataforma.activo svg {
+  color: #fff;
+}
+.solo-tu {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.2);
+  color: #c4b5fd;
+  white-space: nowrap;
+}
+nav button.solo-plataforma.activo .solo-tu {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+/* ---------- Tarjetas de Empresas: activas, en revisión, suspendidas e histórico ---------- */
+.tarjetas-grupo .kpi {
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  border: 1px solid var(--borde);
+  border-top: 4px solid transparent;
+}
+.tarjetas-grupo .kpi small {
+  color: var(--suave);
+  font-size: 12px;
+}
+.tarjetas-grupo .grupo-activas {
+  border-top-color: #16a34a;
+}
+.tarjetas-grupo .grupo-revision {
+  border-top-color: #f59e0b;
+}
+.tarjetas-grupo .grupo-suspendidas {
+  border-top-color: #dc2626;
+}
+.tarjetas-grupo .grupo-historico {
+  border-top-color: #94a3b8;
+}
+.tarjetas-grupo .kpi.elegida {
+  box-shadow: 0 0 0 2px var(--primario);
+}
+.opciones-acceso {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.opciones-acceso label {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.opciones-acceso label.elegida {
+  border-color: var(--primario);
+  background: #fff7ed;
+}
+.opciones-acceso span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.opciones-acceso small {
+  color: var(--suave);
+  font-weight: 400;
+}
+.historial-empresa .barra {
+  margin-bottom: 10px;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 14px;
+  margin-top: 10px;
+}
+.grid-4 label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.sin-acceso {
+  max-width: 520px;
+  margin: 60px auto;
+  text-align: center;
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  padding: 36px 32px;
+}
+.sin-acceso-icono {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: #fee2e2;
+  color: #dc2626;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+}
+.sin-acceso p {
+  color: var(--suave);
+  line-height: 1.5;
+}

@@ -4,6 +4,7 @@ import Modal from '../Modal';
 import MapaSelector from '../MapaSelector';
 import DocumentosEmpresa from './DocumentosEmpresa';
 import PlanPagos from './PlanPagos';
+import HistorialEmpresa from './HistorialEmpresa';
 import { SolicitudCambioModal, SolicitudItem, textoAdmin } from './Solicitudes';
 import { buscarCoincidencias, estadoEmpresa, fechaLarga, usePlataforma } from '../../context/PlataformaContext';
 import { useConfig } from '../../context/ConfigContext';
@@ -13,6 +14,7 @@ const PESTANAS = [
   ['documentos', 'Documentos'],
   ['administrador', 'Administrador'],
   ['plan', 'Plan y pagos'],
+  ['historial', 'Historial'],
 ];
 
 // Datos del cliente (solo lectura)
@@ -171,6 +173,7 @@ export default function FichaEmpresa({ empresaId, pestanaInicial = 'datos', onCe
       {pestana === 'documentos' && <DocumentosEmpresa empresa={e} esPlataforma />}
       {pestana === 'administrador' && <AdministradorEmpresa empresa={e} esPlataforma />}
       {pestana === 'plan' && <PlanPagos empresa={e} editable />}
+      {pestana === 'historial' && <HistorialEmpresa empresa={e} />}
     </Modal>
   );
 }
