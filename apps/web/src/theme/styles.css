@@ -2630,3 +2630,34 @@ label.check {
   text-transform: none;
   letter-spacing: 0;
 }
+
+/* ---------- Grupos del menú lateral (Día a día, Informes, Personal y flota, Administración) ----------
+   Color verde azulado para los títulos: se distingue del morado de "Administración MiRuta"
+   y del naranja de la opción seleccionada. */
+.grupo-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 6px;
+  border-left: 2px solid rgba(45, 212, 191, 0.35);
+}
+.grupo-menu + .grupo-menu {
+  margin-top: 12px;
+}
+nav button.titulo-grupo {
+  justify-content: space-between;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #2dd4bf;
+}
+nav button.titulo-grupo:hover {
+  background: rgba(45, 212, 191, 0.1);
+  color: #5eead4;
+}
+nav button.titulo-grupo svg {
+  width: 14px;
+  height: 14px;
+}

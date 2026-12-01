@@ -1,6 +1,7 @@
-import { FiChevronDown, FiLogOut } from 'react-icons/fi';
+import { useState } from 'react';
+import { FiChevronDown, FiChevronRight, FiLogOut } from 'react-icons/fi';
 import { useSesion } from '../context/SesionContext';
-import { menu } from '../navigation/menu';
+import { GRUPOS_MENU, menu } from '../navigation/menu';
 import { api } from '../services/api';
 import { useConfig } from '../context/ConfigContext';
 import { usePermisos } from '../context/PermisosContext';
@@ -28,6 +29,23 @@ export default function Sidebar() {
       (!m.soloAdministrador || esAdministrador) &&
       (!m.permisos || m.permisos.some(puede)),
   );
+  // Grupos plegados (se recuerdan en este navegador). El grupo de la pantalla abierta siempre se muestra.
+  const [plegados, setPlegados] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('miruta.menuPlegado') ?? '[]');
+    } catch {
+      return [];
+    }
+  });
+  const plegar = (grupo) => {
+    const nuevos = plegados.includes(grupo) ? plegados.filter((g) => g !== grupo) : [...plegados, grupo];
+    setPlegados(nuevos);
+    try {
+      localStorage.setItem('miruta.menuPlegado', JSON.stringify(nuevos));
+    } catch {
+      // queda en memoria
+    }
+  };
   const deMiRuta = visibles.filter((m) => m.soloPlataforma);
   const deEmpresa = visibles.filter((m) => !m.soloPlataforma);
   const abiertas = api
@@ -101,13 +119,27 @@ export default function Sidebar() {
       )}
 
       <nav>
-        {deEmpresa.map(({ id, texto, Icono }) => (
-          <button key={id} className={pantalla === id ? 'activo' : ''} onClick={() => irA(id)}>
-            <Icono />
-            <span>{texto}</span>
-            {id === 'alertas' && abiertas > 0 && <em className="contador">{abiertas}</em>}
-          </button>
-        ))}
+        {GRUPOS_MENU.map(([grupo, titulo]) => {
+          const opciones = deEmpresa.filter((m) => m.grupo === grupo);
+          if (!opciones.length) return null;
+          const cerrado = plegados.includes(grupo) && !opciones.some((m) => m.id === pantalla);
+          return (
+            <div key={grupo} className="grupo-menu">
+              <button className="titulo-grupo" onClick={() => plegar(grupo)} title={cerrado ? 'Mostrar' : 'Esconder'}>
+                <span>{titulo}</span>
+                {cerrado ? <FiChevronRight /> : <FiChevronDown />}
+              </button>
+              {!cerrado &&
+                opciones.map(({ id, texto, Icono }) => (
+                  <button key={id} className={pantalla === id ? 'activo' : ''} onClick={() => irA(id)}>
+                    <Icono />
+                    <span>{texto}</span>
+                    {id === 'alertas' && abiertas > 0 && <em className="contador">{abiertas}</em>}
+                  </button>
+                ))}
+            </div>
+          );
+        })}
       </nav>
 
       {/* Demo: probar el panel con los permisos de otro perfil */}
