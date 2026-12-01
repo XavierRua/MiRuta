@@ -9,8 +9,21 @@ import { usePermisos } from '../context/PermisosContext';
 // Cada perfil enciende permisos del catálogo: lo que la persona ve y hace en el celular (app) y en la web.
 // Cada persona tiene UN solo perfil. Las empresas arrancan con las plantillas SG-SST y Trabajador.
 export default function PerfilesScreen() {
-  const { perfiles, personas, crearPerfil, editarPerfil, eliminarPerfil, cambiarPermiso, cambiarGrupo, asignar } =
-    usePermisos();
+  const {
+    perfiles,
+    personas,
+    crearPerfil,
+    editarPerfil,
+    eliminarPerfil,
+    cambiarPermiso,
+    cambiarGrupo,
+    asignar,
+    gruposDe,
+    gruposEmpresa,
+    cambiarGruposACargo,
+  } = usePermisos();
+  const [agregando, setAgregando] = useState(false); // ventana "Agregar persona a este perfil"
+  const [aCargo, setACargo] = useState(null); // persona a la que se le eligen los grupos a cargo
   const [elegido, setElegido] = useState(perfiles[0]?.id);
   const [nuevo, setNuevo] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -50,7 +63,13 @@ export default function PerfilesScreen() {
             ))}
           </ul>
           {sinPerfil.length > 0 && (
-            <div className="aviso error">{sinPerfil.length} persona(s) sin perfil: asígnales uno.</div>
+            <div className="aviso error">
+              <strong>
+                {sinPerfil.length} {sinPerfil.length === 1 ? 'persona sin perfil' : 'personas sin perfil'}
+              </strong>{' '}
+              (no pueden entrar a la app ni a la web): {sinPerfil.map((x) => `${x.nombres} ${x.apellidos}`).join(', ')}.
+              Elige un perfil y agrégalas.
+            </div>
           )}
           <small className="nota">
             El administrador de la empresa no necesita perfil: siempre tiene todos los permisos.
@@ -112,22 +131,37 @@ export default function PerfilesScreen() {
 
           {/* Personas con este perfil */}
           <section className="panel">
-            <h2>
-              <FiUsers /> Personas con este perfil ({suyas.length})
-            </h2>
+            <div className="cab-panel">
+              <h2>
+                <FiUsers /> Personas con este perfil ({suyas.length})
+              </h2>
+              <button className="btn peq primario" onClick={() => setAgregando(true)}>
+                <FiPlus /> Agregar persona a este perfil
+              </button>
+            </div>
             <ul className="personas-perfil">
               {suyas.map((x) => (
                 <li key={x.id}>
                   <Avatar nombres={x.nombres} apellidos={x.apellidos} foto={x.foto} tam={28} />
                   <span>
                     {x.nombres} {x.apellidos}
-                    <small className="bloque">{x.tipo}</small>
+                    <small className="bloque">{x.cargo}</small>
+                    {/* Si el perfil entra a la web: zonas a cargo (si tiene, solo ve a los trabajadores de esas zonas) */}
+                    {x.usaWeb && (
+                      <button className="enlace grupos-cargo" onClick={() => setACargo(x)}>
+                        <FiUsers />{' '}
+                        {gruposDe(x.id).length
+                          ? `A cargo: ${gruposDe(x.id).join(', ')}`
+                          : 'Ve a todos los trabajadores (tocar para limitar)'}
+                      </button>
+                    )}
                   </span>
                   <select
                     value={x.perfilId ?? ''}
-                    onChange={(e) => asignar(x.id, e.target.value)}
+                    onChange={(e) => asignar(x.id, e.target.value || null)}
                     title="Cambiar perfil"
                   >
+                    <option value="">Sin perfil (sin acceso)</option>
                     {perfiles.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.nombre}
@@ -138,21 +172,10 @@ export default function PerfilesScreen() {
               ))}
               {suyas.length === 0 && <li className="nota">Nadie tiene este perfil todavía.</li>}
             </ul>
-            {otras.length > 0 && (
-              <label className="asignar-persona">
-                <span>Asignar este perfil a:</span>
-                <select value="" onChange={(e) => e.target.value && asignar(e.target.value, perfil.id)}>
-                  <option value="">Elegir persona…</option>
-                  {otras.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.nombres} {x.apellidos} — hoy:{' '}
-                      {perfiles.find((p) => p.id === x.perfilId)?.nombre ?? 'sin perfil'}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <small className="nota">Cada persona tiene un solo perfil: al asignarle este, deja el que tenía.</small>
+            <small className="nota">
+              Las personas se crean en Trabajadores. Cada una tiene un solo perfil: al agregarla a este, deja el que
+              tenía.
+            </small>
           </section>
 
           {/* Permisos del perfil */}
@@ -211,6 +234,27 @@ export default function PerfilesScreen() {
           }}
         />
       )}
+      {agregando && (
+        <AgregarPersonaModal
+          perfil={perfil}
+          perfiles={perfiles}
+          otras={otras}
+          onCerrar={() => setAgregando(false)}
+          onAgregar={(id) => asignar(id, perfil.id)}
+        />
+      )}
+      {aCargo && (
+        <GruposACargoModal
+          persona={aCargo}
+          grupos={gruposEmpresa}
+          actuales={gruposDe(aCargo.id)}
+          onCerrar={() => setACargo(null)}
+          onGuardar={(lista) => {
+            cambiarGruposACargo(aCargo.id, lista);
+            setACargo(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -259,6 +303,115 @@ function NuevoPerfil({ perfiles, onCerrar, onCrear }) {
           </select>
         </label>
       </div>
+    </Modal>
+  );
+}
+
+// Grupos que supervisa una persona de la web. Sin grupos → ve a todos los trabajadores de la empresa.
+function GruposACargoModal({ persona, grupos, actuales, onCerrar, onGuardar }) {
+  const [elegidos, setElegidos] = useState(actuales);
+  const cambiar = (g) => setElegidos((l) => (l.includes(g) ? l.filter((x) => x !== g) : [...l, g]));
+  return (
+    <Modal
+      titulo={`Grupos a cargo de ${persona.nombres} ${persona.apellidos}`}
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <button className="btn" onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button className="btn primario" onClick={() => onGuardar(elegidos)}>
+            Guardar
+          </button>
+        </>
+      }
+    >
+      <p className="nota">
+        Si eliges grupos, esta persona solo verá a los trabajadores de esos grupos (mapa, historial, reportes y demás).
+        Si no eliges ninguno, verá a todos los trabajadores de la empresa. El cambio queda en la bitácora.
+      </p>
+      <div className="lista-check">
+        {grupos.map((g) => (
+          <label key={g} className="check">
+            <input type="checkbox" checked={elegidos.includes(g)} onChange={() => cambiar(g)} /> {g}
+          </label>
+        ))}
+        {grupos.length === 0 && <p className="nota">La empresa todavía no tiene grupos.</p>}
+      </div>
+      <div className={`aviso ${elegidos.length ? 'info' : 'advertencia'}`}>
+        {elegidos.length
+          ? `Verá solo a los trabajadores de: ${[...elegidos].sort().join(', ')}.`
+          : 'Sin grupos: verá a todos los trabajadores.'}
+      </div>
+    </Modal>
+  );
+}
+
+// Agregar personas (creadas en Trabajadores) a este perfil. Primero las que no tienen perfil.
+function AgregarPersonaModal({ perfil, perfiles, otras, onCerrar, onAgregar }) {
+  const [buscar, setBuscar] = useState('');
+  const [agregadas, setAgregadas] = useState([]);
+  const lista = otras
+    .filter((x) =>
+      `${x.nombres} ${x.apellidos} ${x.cedula ?? ''} ${x.cargo ?? ''}`.toLowerCase().includes(buscar.toLowerCase()),
+    )
+    .sort((a, b) => (a.perfilId ? 1 : 0) - (b.perfilId ? 1 : 0) || a.nombres.localeCompare(b.nombres));
+  return (
+    <Modal
+      titulo={`Agregar personas al perfil ${perfil.nombre}`}
+      onCerrar={onCerrar}
+      pie={
+        <button className="btn primario" onClick={onCerrar}>
+          Listo
+        </button>
+      }
+    >
+      <input
+        className="buscar"
+        placeholder="Buscar por nombre, cédula o cargo…"
+        value={buscar}
+        onChange={(e) => setBuscar(e.target.value)}
+      />
+      <ul className="lista-agregar">
+        {lista.map((x) => {
+          const actual = perfiles.find((p) => p.id === x.perfilId)?.nombre;
+          return (
+            <li key={x.id}>
+              <Avatar nombres={x.nombres} apellidos={x.apellidos} foto={x.foto} tam={30} />
+              <span>
+                <strong>
+                  {x.nombres} {x.apellidos}
+                </strong>
+                <small className="bloque">
+                  {x.cargo}
+                  {x.cedula ? ` · C.C. ${x.cedula}` : ''}
+                </small>
+              </span>
+              {actual ? (
+                <span className="chip muted">Hoy: {actual}</span>
+              ) : (
+                <span className="chip danger">Sin perfil</span>
+              )}
+              <button
+                className="btn peq"
+                onClick={() => {
+                  onAgregar(x.id);
+                  setAgregadas((l) => [...l, `${x.nombres} ${x.apellidos}`]);
+                }}
+              >
+                <FiPlus /> Agregar
+              </button>
+            </li>
+          );
+        })}
+        {lista.length === 0 && (
+          <li className="nota">
+            No hay más personas. Para una persona nueva, créala primero en la pestaña Trabajadores.
+          </li>
+        )}
+      </ul>
+      {agregadas.length > 0 && <div className="aviso info">Agregadas: {agregadas.join(', ')}.</div>}
+      <small className="nota">Si la persona ya tenía otro perfil, al agregarla aquí deja el anterior.</small>
     </Modal>
   );
 }

@@ -18,7 +18,9 @@ export const PERMISO_ALERTA = {
 export default function Sidebar() {
   const { usuario, salir, empresaId, setEmpresaId, pantalla, irA, cambiarPerfilDemo } = useSesion();
   const { indicadores, logos } = useConfig();
-  const { puede, perfiles, esPlataforma, esAdministrador } = usePermisos();
+  const { puede, perfiles, personas, esPlataforma, esAdministrador } = usePermisos();
+  // Demo: personas de la web para "Ver como" (así se prueba lo que ve cada una, con sus zonas a cargo)
+  const personasWeb = personas.filter((x) => x.usaWeb);
   const { empresas } = usePlataforma();
   const { registrar } = useBitacora();
   const empresa = empresas.find((e) => e.id === empresaId);
@@ -62,7 +64,12 @@ export default function Sidebar() {
     });
   };
 
-  const valorDemo = usuario.tipo === 'perfil' ? `perfil:${usuario.perfilId}` : usuario.tipo;
+  const valorDemo =
+    usuario.tipo === 'perfil'
+      ? usuario.personaId
+        ? `persona:${usuario.personaId}`
+        : `perfil:${usuario.perfilId}`
+      : usuario.tipo;
 
   return (
     <aside className="sidebar">
@@ -150,7 +157,14 @@ export default function Sidebar() {
             value={valorDemo}
             onChange={(e) => {
               const v = e.target.value;
-              if (v.startsWith('perfil:'))
+              if (v.startsWith('persona:')) {
+                const x = personasWeb.find((y) => y.id === v.slice(8));
+                cambiarPerfilDemo(
+                  'perfil',
+                  perfiles.find((p) => p.id === x?.perfilId),
+                  x?.id,
+                );
+              } else if (v.startsWith('perfil:'))
                 cambiarPerfilDemo(
                   'perfil',
                   perfiles.find((p) => p.id === v.slice(7)),
@@ -166,6 +180,15 @@ export default function Sidebar() {
                 Perfil: {p.nombre}
               </option>
             ))}
+            {personasWeb.length > 0 && (
+              <optgroup label="Personas de la web">
+                {personasWeb.map((x) => (
+                  <option key={x.id} value={`persona:${x.id}`}>
+                    {x.nombres} {x.apellidos} ({perfiles.find((p) => p.id === x.perfilId)?.nombre})
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           <FiChevronDown />
         </div>

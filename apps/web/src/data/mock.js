@@ -165,7 +165,7 @@ export const trabajadores = [
     estado: 'en_ruta',
     lat: 6.2205,
     lng: -75.5988,
-    velocidad: 27,
+    velocidad: 68,
     bateria: 69,
     ultimoReporte: 'hace 15 s',
     kmHoy: 37.8,

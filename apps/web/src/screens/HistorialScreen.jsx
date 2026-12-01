@@ -13,6 +13,7 @@ import { useConfig } from '../context/ConfigContext';
 import { useProgramacion } from '../context/ProgramacionContext';
 import { ESTADOS_VISITA, TIPOS, generarVisitas, textoPermanencia } from '../utils/visitas';
 import { useEmpresa } from '../hooks/useEmpresa';
+import { useSesion } from '../context/SesionContext';
 import { api } from '../services/api';
 import { aTextoFecha, deTextoFecha, validarRango } from '../utils/fechas';
 import { generarNovedades } from '../utils/novedades';
@@ -25,8 +26,10 @@ const fechaCorta = (d) => d.toLocaleDateString('es-CO', { weekday: 'short', day:
 export default function HistorialScreen() {
   const { empresaId, trabajadores: lista } = useEmpresa();
   const { indicadores } = useConfig();
-  const [trab, setTrab] = useState(lista[0]?.id);
-  const [filtro, setFiltro] = useState(periodoInicial('Semana'));
+  // Desde el Mapa en vivo ("Ver recorrido de hoy") llega el trabajador y el período del día
+  const { params } = useSesion();
+  const [trab, setTrab] = useState(params?.trabajadorId ?? lista[0]?.id);
+  const [filtro, setFiltro] = useState(periodoInicial(params?.periodo ?? 'Semana'));
   const [diaMapa, setDiaMapa] = useState(null);
   const [detalle, setDetalle] = useState(null);
   const [vista, setVista] = useState('jornadas'); // jornadas (lo de siempre) u otro filtro del período

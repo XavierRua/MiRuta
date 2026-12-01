@@ -10,16 +10,20 @@ export function SesionProvider({ children }) {
   const { empresas } = usePlataforma();
   const [usuario, setUsuario] = useState(null);
   const [empresaId, setEmpresaId] = useState(empresas[0]?.id);
-  const [pantalla, irA] = useState('mapa');
+  // Pantalla abierta y, si hace falta, con qué abrirla (p. ej. irA('historial', { trabajadorId, periodo: 'Día' }))
+  const [nav, setNav] = useState({ pantalla: 'mapa', params: null });
+  const irA = (pantalla, params = null) => setNav({ pantalla, params });
+  const { pantalla, params } = nav;
 
   const entrar = () =>
     setUsuario({ nombre: 'Xavier Rúa', iniciales: 'XR', rol: 'Administrador de la aplicación', tipo: 'plataforma' });
   // Demo: ver el panel como otro perfil para probar los permisos (con Supabase el perfil viene del usuario)
-  const cambiarPerfilDemo = (tipo, perfil) =>
+  const cambiarPerfilDemo = (tipo, perfil, personaId = null) =>
     setUsuario((u) => ({
       ...u,
       tipo,
       perfilId: perfil?.id ?? null,
+      personaId,
       rol:
         tipo === 'plataforma'
           ? 'Administrador de la aplicación'
@@ -34,7 +38,7 @@ export function SesionProvider({ children }) {
 
   return (
     <SesionContext.Provider
-      value={{ usuario, entrar, salir, cambiarPerfilDemo, empresaId, setEmpresaId, pantalla, irA }}
+      value={{ usuario, entrar, salir, cambiarPerfilDemo, empresaId, setEmpresaId, pantalla, params, irA }}
     >
       {children}
     </SesionContext.Provider>

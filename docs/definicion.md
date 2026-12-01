@@ -294,3 +294,11 @@ Revisión de la pestaña **Empresas y planes** de la web. Todo esto lo maneja **
 - **Configuración inicial** (paquete base): horario base, indicadores y alertas, y qué formularios y pausas se copian (salud, preoperacional, pausas y tipos de actividad) a cada empresa **nueva**. No cambia las existentes; cada empresa lo ajusta después.
 - Pendientes para cuando se empiece a cobrar: comprobante de pago y cuenta de cobro en PDF, y aceptación de términos y del tratamiento de datos.
 - Después de creada, **cada empresa personaliza su configuración** (Horarios y Configuración): indicadores, formularios, pausas y horarios son de cada empresa; cambiar la configuración inicial no afecta a las que ya existen. En la demo también: cada empresa guarda la suya.
+
+## Empleados y perfiles (decisión del 1 de diciembre de 2026)
+
+1. El administrador de la empresa crea a **todo** empleado en **Trabajadores** (mensajero, auxiliar SG-SST, jefe…).
+2. Queda **sin perfil**: no puede entrar a la app ni a la web hasta que le asignen uno.
+3. En **Perfiles y permisos** escoge el perfil y lo agrega con "Agregar persona a este perfil". Si ningún perfil le sirve, crea uno nuevo con sus permisos.
+4. El perfil decide qué usa la persona: permisos de la app → usa la app y el GPS la sigue (sale en el mapa); permisos de la web → entra a la web y puede tener zonas a cargo; ambos → las dos cosas.
+5. Quien entra a la web y tiene zonas a cargo solo ve a los trabajadores de esas zonas; sin zonas ve a todos.

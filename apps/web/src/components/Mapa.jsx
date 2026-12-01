@@ -1,4 +1,5 @@
-import { MapContainer, TileLayer, Marker, Circle, Polygon, Polyline, Tooltip } from 'react-leaflet';
+import { useEffect } from 'react';
+import { MapContainer, TileLayer, Marker, Circle, Polygon, Polyline, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { colorEstado } from '../constants/estados';
@@ -18,6 +19,29 @@ function iconoTrabajador(t, seleccionado, conModo) {
     tooltipAnchor: [0, -tam - 6],
   });
 }
+// Mueve el mapa: acerca al trabajador elegido y, con "Ver a todos", encuadra a todos los del mapa
+function Enfoque({ trabajadores, seleccionado, verTodos }) {
+  const map = useMap();
+  const sel = trabajadores.find((t) => t.id === seleccionado);
+  useEffect(() => {
+    if (sel) map.flyTo([sel.lat, sel.lng], Math.max(map.getZoom(), 15), { duration: 0.6 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seleccionado]);
+  useEffect(() => {
+    const puntos = trabajadores.map((t) => [t.lat, t.lng]);
+    if (puntos.length === 1) map.setView(puntos[0], 15);
+    else if (puntos.length) map.fitBounds(puntos, { padding: [60, 60], maxZoom: 15 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verTodos]);
+  // Al entrar o salir de pantalla completa el mapa cambia de tamaño
+  useEffect(() => {
+    const ajustar = () => setTimeout(() => map.invalidateSize(), 150);
+    document.addEventListener('fullscreenchange', ajustar);
+    return () => document.removeEventListener('fullscreenchange', ajustar);
+  }, [map]);
+  return null;
+}
+
 export default function Mapa({
   trabajadores = [],
   geocercas = [],
@@ -28,6 +52,8 @@ export default function Mapa({
   zoom = 13,
   tramos, // recorrido partido por modo: [{ modo, puntos }]
   conModo = true, // permiso desplazamiento.ver
+  enfoque = false, // Mapa en vivo: acercar al elegido y "Ver a todos"
+  verTodos = 0, // cambia este número para volver a encuadrar a todos
 }) {
   return (
     <MapContainer center={centro} zoom={zoom} className="mapa" scrollWheelZoom>
@@ -36,6 +62,8 @@ export default function Mapa({
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+
+      {enfoque && <Enfoque trabajadores={trabajadores} seleccionado={seleccionado} verTodos={verTodos} />}
 
       {geocercas.map((g) => {
         const estilo = {

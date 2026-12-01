@@ -6,6 +6,8 @@ import { useBitacora } from './BitacoraContext';
 
 const PermisosContext = createContext(null);
 const CLAVE = 'miruta.perfiles';
+// Demo: Jorge Pérez (Jefe de servicio técnico) tiene a cargo las zonas Norte y Sur
+const GRUPOS_A_CARGO_INICIALES = { u2: ['Zona Norte', 'Zona Sur'] };
 
 // Perfil de ejemplo creado por la empresa (no es plantilla): así se ve un perfil propio
 const JEFE = {
@@ -77,20 +79,79 @@ export function PermisosProvider({ children }) {
 
   const perfiles = datos.perfiles[empresaId] ?? perfilesIniciales(empresaId);
 
-  // Personas de la empresa (trabajadores de la app y usuarios de la web) con su perfil
+  // Todos los empleados de la empresa con su perfil. Se crean en "Trabajadores" y quedan SIN PERFIL hasta que se
+  // les asigne uno en "Perfiles y permisos". El perfil decide qué usa cada uno (0025):
+  //   usaApp: tiene permisos de la app → el GPS lo sigue y sale en el mapa
+  //   usaWeb: tiene permisos de la web → entra a la web (y puede tener zonas a cargo)
+  const usaAppPerfil = (perfilId) => !!perfiles.find((x) => x.id === perfilId)?.permisos.some((c) => PERMISOS_APP[c]);
+  const usaWebPerfil = (perfilId) => !!perfiles.find((x) => x.id === perfilId)?.permisos.some((c) => PERMISOS_WEB[c]);
   const personas = [
-    ...api.getTrabajadores(empresaId).map((t) => ({ ...t, tipo: 'Trabajador', inicial: 'trabajador' })),
-    ...api.getUsuariosWeb(empresaId).map((u) => ({ ...u, tipo: u.cargo, inicial: u.perfilInicial })),
+    ...api.getTrabajadores(empresaId).map((t) => ({ ...t, inicial: 'trabajador' })),
+    ...api.getUsuariosWeb(empresaId).map((u) => ({ ...u, inicial: u.perfilInicial })),
+    // Empleados creados en "Trabajadores" (en la demo se guardan en el navegador)
+    ...(datos.empleados?.[empresaId] ?? []).map((u) => ({ ...u, inicial: null })),
   ].map((p) => {
     const asignado = datos.asignaciones[p.id];
     const perfilId =
-      asignado && perfiles.some((x) => x.id === asignado)
-        ? asignado
-        : (perfiles.find((x) => x.id === `${empresaId}-${p.inicial}`)?.id ?? null);
-    return { ...p, perfilId };
+      asignado === null
+        ? null
+        : asignado && perfiles.some((x) => x.id === asignado)
+          ? asignado
+          : (perfiles.find((x) => x.id === `${empresaId}-${p.inicial}`)?.id ?? null);
+    return { ...p, perfilId, usaApp: usaAppPerfil(perfilId), usaWeb: usaWebPerfil(perfilId) };
   });
 
   const esAdministrador = usuario?.tipo === 'plataforma' || usuario?.tipo === 'admin';
+
+  // ---------- Grupos a cargo (0024): cada supervisor ve solo a su gente ----------
+  // Persona de la web con grupos a cargo → solo ve a los trabajadores de esos grupos. Sin grupos → ve a todos.
+  // Administradores: siempre a todos. Con Supabase el servidor aplica la misma regla (puede_ver_trabajador).
+  const gruposACargo = { ...GRUPOS_A_CARGO_INICIALES, ...(datos.gruposACargo ?? {}) };
+  const gruposDe = (personaId) => gruposACargo[personaId] ?? [];
+  // Grupos que existen en la empresa (los de sus trabajadores)
+  const gruposEmpresa = [
+    ...new Set(
+      api
+        .getTrabajadores(empresaId)
+        .map((t) => t.grupo)
+        .filter(Boolean),
+    ),
+  ].sort();
+  // En la demo, "Ver como" un perfil = la primera persona de la web que tiene ese perfil
+  const miPersona =
+    usuario?.tipo === 'perfil'
+      ? (personas.find((p) => p.id === usuario.personaId) ??
+        personas.find((p) => p.usaWeb && p.perfilId === usuario.perfilId))
+      : null;
+  const misGrupos =
+    esAdministrador || !miPersona?.usaWeb || !gruposDe(miPersona.id).length ? null : gruposDe(miPersona.id);
+  // Crear un empleado (pestaña Trabajadores). Queda sin perfil: no entra a la app ni a la web hasta que se le asigne
+  // uno. Con Supabase: Edge Function "crear-empleado" (crea su usuario y su ficha en trabajadores; 0025).
+  const crearEmpleado = (datosPersona) => {
+    const id = `w${Date.now().toString(36)}`;
+    const nuevo = { id, empresaId, ...datosPersona, creadoEn: new Date().toISOString() };
+    guardar({
+      ...datos,
+      empleados: { ...(datos.empleados ?? {}), [empresaId]: [...(datos.empleados?.[empresaId] ?? []), nuevo] },
+    });
+    registrar({
+      accion: 'Creó un empleado',
+      detalle: `${nuevo.nombres} ${nuevo.apellidos} · ${nuevo.cargo}`,
+      despues: 'Sin perfil',
+    });
+    return nuevo;
+  };
+  const cambiarGruposACargo = (personaId, grupos) => {
+    const persona = personas.find((x) => x.id === personaId);
+    const antes = gruposDe(personaId);
+    guardar({ ...datos, gruposACargo: { ...(datos.gruposACargo ?? {}), [personaId]: grupos } });
+    registrar({
+      accion: 'Cambió los grupos a cargo de una persona',
+      detalle: `${persona?.nombres} ${persona?.apellidos}`,
+      antes: antes.length ? antes.join(', ') : 'Ninguno (ve a todos)',
+      despues: grupos.length ? grupos.join(', ') : 'Ninguno (ve a todos)',
+    });
+  };
   const esPlataforma = usuario?.tipo === 'plataforma';
   const miPerfil = perfiles.find((p) => p.id === usuario?.perfilId);
   const puede = (clave) => esAdministrador || !!miPerfil?.permisos.includes(clave);
@@ -166,8 +227,8 @@ export function PermisosProvider({ children }) {
   // Cada persona tiene un solo perfil: asignarle uno nuevo reemplaza el anterior
   const asignar = (personaId, perfilId) => {
     const persona = personas.find((x) => x.id === personaId);
-    const antes = perfiles.find((x) => x.id === persona?.perfilId)?.nombre ?? '—';
-    const despues = perfiles.find((x) => x.id === perfilId)?.nombre ?? '—';
+    const antes = perfiles.find((x) => x.id === persona?.perfilId)?.nombre ?? 'Sin perfil';
+    const despues = perfiles.find((x) => x.id === perfilId)?.nombre ?? 'Sin perfil';
     guardar({ ...datos, asignaciones: { ...datos.asignaciones, [personaId]: perfilId } });
     registrar({
       accion: 'Cambió el perfil de una persona',
@@ -193,6 +254,12 @@ export function PermisosProvider({ children }) {
         cambiarPermiso,
         cambiarGrupo,
         asignar,
+        gruposDe,
+        gruposEmpresa,
+        miPersona,
+        misGrupos,
+        cambiarGruposACargo,
+        crearEmpleado,
         totalPermisos: Object.keys(PERMISOS_APP).length + Object.keys(PERMISOS_WEB).length,
       }}
     >

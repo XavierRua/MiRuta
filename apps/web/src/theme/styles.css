@@ -2661,3 +2661,260 @@ nav button.titulo-grupo svg {
   width: 14px;
   height: 14px;
 }
+
+/* ---------- Mapa en vivo: filtros, avisos, cuadro personalizable, botones del mapa y ficha ---------- */
+.kpi-filtro {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.kpi-filtro:hover {
+  border-color: #fdba74;
+}
+.kpi-filtro.sel {
+  border-color: var(--primario);
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18);
+}
+.kpi-personal {
+  position: relative;
+  padding: 0;
+}
+.kpi-personal .kpi-area {
+  all: unset;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  cursor: pointer;
+  border-radius: var(--radio);
+}
+.kpi-personal .kpi-config {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 15px;
+  color: var(--suave);
+}
+.kpi-personal .kpi-config:hover {
+  color: var(--primario);
+}
+.menu-cuadro {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 900;
+  width: 250px;
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.menu-cuadro small {
+  color: var(--suave);
+  padding: 4px 8px 6px;
+}
+.menu-cuadro button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 7px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+.menu-cuadro button:hover {
+  background: #f8fafc;
+}
+.menu-cuadro button.sel {
+  background: #fff7ed;
+  color: #9a3412;
+  font-weight: 600;
+}
+.menu-cuadro em {
+  font-style: normal;
+  color: var(--suave);
+  font-size: 12px;
+}
+.barra-mapa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.barra-mapa select {
+  padding: 7px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+}
+.filtro-activo .icono {
+  font-size: 13px;
+  padding: 0 0 0 2px;
+}
+.actualizado {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--suave);
+}
+.chip-filtro {
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+.chip-filtro:hover {
+  filter: brightness(0.96);
+}
+.chip-filtro.sel {
+  border-color: currentColor;
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+}
+.avisos-trab {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.aviso-ic {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.aviso-ic.n3 {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.aviso-ic.n2 {
+  background: #fef3c7;
+  color: #92400e;
+}
+.aviso-ic.n1 {
+  background: #ffedd5;
+  color: #c2410c;
+}
+.mapa-botones {
+  position: absolute;
+  top: 16px;
+  left: 60px;
+  z-index: 500;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.mapa-botones .btn {
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+}
+.mapa-panel:fullscreen {
+  background: #fff;
+  padding: 0;
+}
+.mapa-panel:fullscreen .mapa {
+  height: 100vh;
+}
+.ficha-flotante {
+  max-height: calc(100% - 36px);
+  overflow-y: auto;
+}
+.ficha-flotante h4 {
+  margin: 6px 0 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--suave);
+  border-bottom: 1px solid var(--borde);
+  padding-bottom: 4px;
+}
+.ficha-persona > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ficha-contacto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ficha-contacto .btn {
+  text-decoration: none;
+  color: inherit;
+}
+.btn.whatsapp {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+}
+.btn.whatsapp:hover {
+  background: #15803d;
+}
+.mapa-layout {
+  height: calc(100vh - 280px);
+}
+/* Perfiles: grupos a cargo de cada persona de la web */
+.grupos-cargo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.lista-check {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.cab-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.cab-panel h2 {
+  margin: 0;
+}
+.subtitulo-form {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.lista-check.fila {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 8px 0 12px;
+}
+.lista-agregar {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+.lista-agregar li {
+  display: grid;
+  grid-template-columns: 30px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+}
