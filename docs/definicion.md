@@ -302,3 +302,4 @@ Revisión de la pestaña **Empresas y planes** de la web. Todo esto lo maneja **
 3. En **Perfiles y permisos** escoge el perfil y lo agrega con "Agregar persona a este perfil". Si ningún perfil le sirve, crea uno nuevo con sus permisos.
 4. El perfil decide qué usa la persona: permisos de la app → usa la app y el GPS la sigue (sale en el mapa); permisos de la web → entra a la web y puede tener zonas a cargo; ambos → las dos cosas.
 5. Quien entra a la web y tiene zonas a cargo solo ve a los trabajadores de esas zonas; sin zonas ve a todos.
+6. Vehículo al crear el trabajador: sin vehículo, uno de la empresa (se escoge de Vehículos) o propio. Del propio la empresa **solo registra la placa**; el trabajador completa en la app los datos (tipo, marca, línea, modelo, color, cilindraje) y sube SOAT, licencia, tarjeta de propiedad y técnico-mecánica al registrarse.

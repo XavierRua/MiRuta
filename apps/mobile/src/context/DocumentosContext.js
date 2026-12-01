@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import { borrarDocumentos, guardarFotoPermanente, guardarJson, leerJson } from '../services/archivos';
 import { notificarAhora, prepararNotificaciones, programarAvisosDocumentos } from '../services/notificaciones';
 import { estadoDocumento } from '../utils/documentos';
+import { faltanDatosVehiculo } from '../components/DatosVehiculo';
 
 const DocumentosContext = createContext(null);
 const ARCHIVO = 'registro.json';
@@ -24,8 +25,13 @@ export function DocumentosProvider({ children }) {
     recargar();
   }, []);
 
-  // ¿Ya tomó la foto de los 4 documentos del vehículo? (paso obligatorio del registro)
-  const completo = DOCS_VEHICULO.every((d) => vehiculo[d.id]?.foto && (!d.vence || vehiculo[d.id]?.vence));
+  // Vehículo propio: la empresa solo registró la placa; el trabajador completa los datos al registrarse
+  const { vehiculo: asignado } = api.getPerfil();
+  const pideDatos = !!asignado?.propio;
+  // ¿Ya tomó la foto de los 4 documentos (y, si es propio, completó los datos del vehículo)? Paso obligatorio.
+  const completo =
+    DOCS_VEHICULO.every((d) => vehiculo[d.id]?.foto && (!d.vence || vehiculo[d.id]?.vence)) &&
+    (!pideDatos || faltanDatosVehiculo(vehiculo.datos).length === 0);
 
   // Todos los documentos con su estado (para la pantalla y los avisos)
   const todos = useMemo(
@@ -88,13 +94,35 @@ export function DocumentosProvider({ children }) {
     setVehiculo(todosNuevos);
   };
 
+  // Datos del vehículo propio (tipo, marca, línea, modelo, color, cilindraje)
+  const guardarDatosVehiculo = async (datos) => {
+    const limpios = { ...datos, marca: datos.marca.trim(), linea: datos.linea.trim(), color: datos.color.trim() };
+    await api.guardarDatosVehiculo({ placa: asignado?.placa, ...limpios });
+    const todosNuevos = { ...vehiculo, datos: limpios };
+    guardarJson(ARCHIVO, todosNuevos);
+    setVehiculo(todosNuevos);
+  };
+
   const borrarTodo = () => {
     borrarDocumentos();
     setVehiculo({});
   };
 
   return (
-    <DocumentosContext.Provider value={{ cargado, completo, vehiculo, todos, guardarDocumento, borrarTodo, recargar }}>
+    <DocumentosContext.Provider
+      value={{
+        cargado,
+        completo,
+        vehiculo,
+        todos,
+        guardarDocumento,
+        guardarDatosVehiculo,
+        pideDatos,
+        placa: asignado?.placa,
+        borrarTodo,
+        recargar,
+      }}
+    >
       {children}
     </DocumentosContext.Provider>
   );
@@ -104,8 +132,12 @@ export function useDocumentos() {
   return useContext(DocumentosContext);
 }
 
-// Para el ingreso (SesionContext): ¿ya registró los 4 documentos del vehículo?
+// Para el ingreso (SesionContext): ¿ya registró los 4 documentos (y los datos, si el vehículo es propio)?
 export async function documentosVehiculoCompletos() {
   const g = (await leerJson(ARCHIVO)) ?? {};
-  return DOCS_VEHICULO.every((d) => g[d.id]?.foto && (!d.vence || g[d.id]?.vence));
+  const propio = !!api.getPerfil().vehiculo?.propio;
+  return (
+    DOCS_VEHICULO.every((d) => g[d.id]?.foto && (!d.vence || g[d.id]?.vence)) &&
+    (!propio || faltanDatosVehiculo(g.datos).length === 0)
+  );
 }

@@ -5,14 +5,17 @@ import { color } from '../theme/colors';
 import { config } from '../config/app';
 import { DOCS_VEHICULO } from '../config/documentos';
 import TomarDocumento from '../components/TomarDocumento';
+import DatosVehiculo, { faltanDatosVehiculo } from '../components/DatosVehiculo';
 import { useDocumentos } from '../context/DocumentosContext';
 import { useSesion } from '../context/SesionContext';
 
-// Paso del registro: foto de SOAT, licencia, matrícula y técnico-mecánica (con su vencimiento)
+// Paso del registro: datos del vehículo propio (la empresa solo registró la placa) y foto de SOAT, licencia,
+// matrícula y técnico-mecánica (con su vencimiento)
 export default function DocumentosRegistroScreen() {
   const { completarDocumentos } = useSesion();
-  const { vehiculo, guardarDocumento, recargar } = useDocumentos();
+  const { vehiculo, guardarDocumento, guardarDatosVehiculo, pideDatos, placa, recargar } = useDocumentos();
   const [borrador, setBorrador] = useState({});
+  const [datos, setDatos] = useState(null); // datos del vehículo propio mientras los escribe
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
@@ -21,10 +24,14 @@ export default function DocumentosRegistroScreen() {
 
   const valor = (id) => borrador[id] ?? vehiculo[id];
   const listos = DOCS_VEHICULO.filter((d) => valor(d.id)?.foto && (!d.vence || valor(d.id)?.vence)).length;
+  const datosActuales = datos ?? vehiculo.datos;
+  const datosListos = !pideDatos || faltanDatosVehiculo(datosActuales).length === 0;
+  const faltanTotal = DOCS_VEHICULO.length - listos + (datosListos ? 0 : 1);
 
   const continuar = async () => {
     try {
       setGuardando(true);
+      if (pideDatos && datos) await guardarDatosVehiculo(datos);
       for (const d of DOCS_VEHICULO)
         if (borrador[d.id]) await guardarDocumento(d.id, borrador[d.id].foto, borrador[d.id].vence);
       await completarDocumentos();
@@ -38,11 +45,13 @@ export default function DocumentosRegistroScreen() {
   return (
     <SafeAreaView style={s.fondo}>
       <ScrollView contentContainerStyle={s.contenido}>
-        <Text style={s.titulo}>Documentos de tu vehículo</Text>
+        <Text style={s.titulo}>Tu vehículo</Text>
         <Text style={s.sub}>
           Toma una foto de cada documento con buena luz y que se lea todo. Quedan guardados en tu perfil y te avisaremos
           antes de que se venzan.
         </Text>
+
+        {pideDatos && <DatosVehiculo placa={placa} valor={datosActuales} onCambiar={setDatos} />}
 
         {DOCS_VEHICULO.map((d) => (
           <TomarDocumento
@@ -54,15 +63,19 @@ export default function DocumentosRegistroScreen() {
         ))}
 
         <Pressable
-          style={[s.boton, listos < DOCS_VEHICULO.length && s.botonOff]}
-          disabled={listos < DOCS_VEHICULO.length || guardando}
+          style={[s.boton, faltanTotal > 0 && s.botonOff]}
+          disabled={faltanTotal > 0 || guardando}
           onPress={continuar}
         >
           {guardando ? (
             <ActivityIndicator color="#fff" />
           ) : (
             <Text style={s.botonTexto}>
-              {listos < DOCS_VEHICULO.length ? `Faltan ${DOCS_VEHICULO.length - listos} documentos` : 'Continuar'}
+              {!datosListos
+                ? 'Completa los datos del vehículo'
+                : listos < DOCS_VEHICULO.length
+                  ? `Faltan ${DOCS_VEHICULO.length - listos} documentos`
+                  : 'Continuar'}
             </Text>
           )}
         </Pressable>

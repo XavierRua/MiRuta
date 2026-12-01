@@ -2918,3 +2918,22 @@ nav button.titulo-grupo svg {
   align-items: center;
   gap: 10px;
 }
+.cambio-perfil {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 15px;
+}
+.efectos-cambio {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.efectos-cambio .aviso {
+  margin: 0;
+  padding: 8px 12px;
+}

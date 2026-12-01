@@ -229,7 +229,13 @@ export function PermisosProvider({ children }) {
     const persona = personas.find((x) => x.id === personaId);
     const antes = perfiles.find((x) => x.id === persona?.perfilId)?.nombre ?? 'Sin perfil';
     const despues = perfiles.find((x) => x.id === perfilId)?.nombre ?? 'Sin perfil';
-    guardar({ ...datos, asignaciones: { ...datos.asignaciones, [personaId]: perfilId } });
+    // Si el nuevo perfil no entra a la web, pierde sus zonas a cargo (igual que en el servidor, 0025)
+    const sinWeb = !usaWebPerfil(perfilId) && gruposDe(personaId).length;
+    guardar({
+      ...datos,
+      asignaciones: { ...datos.asignaciones, [personaId]: perfilId },
+      ...(sinWeb ? { gruposACargo: { ...gruposACargo, [personaId]: [] } } : {}),
+    });
     registrar({
       accion: 'Cambió el perfil de una persona',
       detalle: `${persona?.nombres} ${persona?.apellidos}`,

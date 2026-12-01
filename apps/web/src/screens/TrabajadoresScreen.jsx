@@ -19,8 +19,11 @@ const VACIO = {
   cargo: '',
   grupo: '',
   horario: 'Diurno lunes a sábado',
+  usoVehiculo: 'ninguno', // ninguno · empresa · propio
   vehiculoPlaca: '',
 };
+// Placas en Colombia: moto ABC12D · carro ABC123. El tipo sale de la placa (el trabajador lo precisa en la app).
+const tipoSegunPlaca = (p) => (/^[A-Z]{3}\d{2}[A-Z]$/.test(p) ? 'Moto' : /^[A-Z]{3}\d{3}$/.test(p) ? 'Carro' : null);
 const esCorreo = (c) => /^\S+@\S+\.\S+$/.test(String(c ?? '').trim());
 
 // Todos los empleados de la empresa: los que usan la app (el GPS los sigue) y los que entran a la web (jefes,
@@ -234,8 +237,12 @@ export default function TrabajadoresScreen() {
 // Formulario de un empleado nuevo (queda sin perfil)
 function NuevoTrabajador({ vehiculos, grupos, personas, onCerrar, onGuardar }) {
   const [v, setV] = useState({ ...VACIO, grupo: grupos[0] ?? '' });
+  const [placa, setPlaca] = useState(''); // vehículo propio: solo la placa (lo demás lo completa en la app)
+  const tipoPlaca = tipoSegunPlaca(placa);
   const [intento, setIntento] = useState(false);
   const campo = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  const deEmpresa = vehiculos.filter((x) => x.propietario === 'Empresa');
+  const elegido = deEmpresa.find((x) => x.placa === v.vehiculoPlaca);
   const cedula = v.cedula.replace(/\D/g, '');
   const mismaCedula = (p) => String(p.cedula ?? '').replace(/\D/g, '') === cedula;
   const errores = [
@@ -249,6 +256,9 @@ function NuevoTrabajador({ vehiculos, grupos, personas, onCerrar, onGuardar }) {
       personas.some((p) => p.correo && p.correo.toLowerCase() === v.correo.trim().toLowerCase()) &&
       'otro correo (ese ya lo usa alguien)',
     !v.cargo.trim() && 'el cargo',
+    v.usoVehiculo === 'empresa' && !v.vehiculoPlaca && 'el vehículo de la empresa',
+    v.usoVehiculo === 'propio' && !tipoPlaca && 'la placa (moto: ABC12D · carro: ABC123)',
+    v.usoVehiculo === 'propio' && vehiculos.some((x) => x.placa === placa) && 'otra placa (esa ya está registrada)',
   ].filter(Boolean);
   const guardar = () => {
     setIntento(true);
@@ -260,7 +270,12 @@ function NuevoTrabajador({ vehiculos, grupos, personas, onCerrar, onGuardar }) {
       apellidos: v.apellidos.trim(),
       correo: v.correo.trim().toLowerCase(),
       cargo: v.cargo.trim(),
-      vehiculoPlaca: v.vehiculoPlaca || null,
+      vehiculoPlaca: v.usoVehiculo === 'empresa' ? v.vehiculoPlaca : v.usoVehiculo === 'propio' ? placa : null,
+      // Vehículo propio: queda con la placa; marca, modelo y documentos los completa el trabajador en la app
+      vehiculoNuevo:
+        v.usoVehiculo === 'propio'
+          ? { placa, tipo: tipoPlaca, propietario: 'Trabajador', pendienteApp: true, kmMes: 0 }
+          : null,
     });
   };
   return (
@@ -343,17 +358,6 @@ function NuevoTrabajador({ vehiculos, grupos, personas, onCerrar, onGuardar }) {
             <option>Fin de semana</option>
           </select>
         </label>
-        <label>
-          Vehículo asignado
-          <select value={v.vehiculoPlaca} onChange={campo('vehiculoPlaca')}>
-            <option value="">Sin vehículo</option>
-            {vehiculos.map((x) => (
-              <option key={x.placa} value={x.placa}>
-                {x.placa} · {x.marca}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       <h3>Salud y emergencia</h3>
@@ -389,21 +393,80 @@ function NuevoTrabajador({ vehiculos, grupos, personas, onCerrar, onGuardar }) {
         </label>
       </div>
 
-      <h3>Licencia de conducción</h3>
-      <div className="grid-form">
-        <label>
-          Categoría
-          <select>
-            <option>A2 (moto)</option>
-            <option>B1</option>
-            <option>C1</option>
-          </select>
-        </label>
-        <label>
-          Vencimiento
-          <input type="date" />
-        </label>
+      <h3>Vehículo</h3>
+      <div className="opciones-vehiculo">
+        {[
+          ['ninguno', 'Sin vehículo', 'A pie o en transporte público'],
+          ['empresa', 'Vehículo de la empresa', 'La empresa le asigna uno de sus vehículos'],
+          ['propio', 'Vehículo propio', 'Usa su propia moto o carro'],
+        ].map(([k, titulo, texto]) => (
+          <label key={k} className={`opcion-vehiculo ${v.usoVehiculo === k ? 'sel' : ''}`}>
+            <input
+              type="radio"
+              name="usoVehiculo"
+              checked={v.usoVehiculo === k}
+              onChange={() => setV({ ...v, usoVehiculo: k })}
+            />
+            <strong>{titulo}</strong>
+            <small>{texto}</small>
+          </label>
+        ))}
       </div>
+
+      {v.usoVehiculo === 'empresa' && (
+        <>
+          <div className="grid-form">
+            <label className="col2">
+              Vehículo de la empresa
+              <select value={v.vehiculoPlaca} onChange={campo('vehiculoPlaca')}>
+                <option value="">Elegir vehículo…</option>
+                {deEmpresa.map((x) => (
+                  <option key={x.placa} value={x.placa}>
+                    {x.placa} · {x.tipo} {x.marca} {x.modelo}
+                    {x.asignadoA ? ` · hoy lo usa ${x.asignadoA}` : ' · libre'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {deEmpresa.length === 0 && (
+            <div className="aviso advertencia">La empresa no tiene vehículos propios registrados en Vehículos.</div>
+          )}
+          {elegido?.asignadoA && (
+            <div className="aviso advertencia">
+              Este vehículo hoy lo usa {elegido.asignadoA}. Quedará asignado a los dos (por ejemplo, por turnos).
+            </div>
+          )}
+        </>
+      )}
+
+      {v.usoVehiculo === 'propio' && (
+        <>
+          <div className="grid-form">
+            <label>
+              Placa
+              <input
+                value={placa}
+                onChange={(e) => setPlaca(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                placeholder="ABC12D (moto) · ABC123 (carro)"
+                maxLength={6}
+              />
+            </label>
+            <label>
+              Tipo (según la placa)
+              <input value={tipoPlaca ?? '—'} disabled />
+            </label>
+          </div>
+          <small className="nota">
+            El trabajador completa los datos del vehículo (marca, línea, modelo, color y cilindraje) y sube sus
+            documentos (SOAT, licencia, tarjeta de propiedad y técnico-mecánica) en la app al ingresar.
+          </small>
+        </>
+      )}
+
+      {v.usoVehiculo === 'empresa' && (
+        <small className="nota">La licencia de conducción la sube el trabajador en la app al ingresar.</small>
+      )}
 
       <div className="aviso info">
         Queda <strong>sin perfil</strong>: no podrá entrar a la app ni a la web hasta que le asignes uno en Perfiles y

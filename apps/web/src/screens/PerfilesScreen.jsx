@@ -24,6 +24,12 @@ export default function PerfilesScreen() {
   } = usePermisos();
   const [agregando, setAgregando] = useState(false); // ventana "Agregar persona a este perfil"
   const [aCargo, setACargo] = useState(null); // persona a la que se le eligen los grupos a cargo
+  // Cambio de perfil pendiente de confirmar: { persona, perfilId, alTerminar }
+  const [cambio, setCambio] = useState(null);
+  const pedirCambio = (persona, perfilId, alTerminar) => {
+    if ((persona.perfilId ?? null) === (perfilId ?? null)) return;
+    setCambio({ persona, perfilId, alTerminar });
+  };
   const [elegido, setElegido] = useState(perfiles[0]?.id);
   const [nuevo, setNuevo] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -158,7 +164,7 @@ export default function PerfilesScreen() {
                   </span>
                   <select
                     value={x.perfilId ?? ''}
-                    onChange={(e) => asignar(x.id, e.target.value || null)}
+                    onChange={(e) => pedirCambio(x, e.target.value || null)}
                     title="Cambiar perfil"
                   >
                     <option value="">Sin perfil (sin acceso)</option>
@@ -240,7 +246,20 @@ export default function PerfilesScreen() {
           perfiles={perfiles}
           otras={otras}
           onCerrar={() => setAgregando(false)}
-          onAgregar={(id) => asignar(id, perfil.id)}
+          onAgregar={(x, hecho) => pedirCambio(x, perfil.id, hecho)}
+        />
+      )}
+      {cambio && (
+        <ConfirmarCambioPerfil
+          cambio={cambio}
+          perfiles={perfiles}
+          zonas={gruposDe(cambio.persona.id)}
+          onCerrar={() => setCambio(null)}
+          onConfirmar={() => {
+            asignar(cambio.persona.id, cambio.perfilId);
+            cambio.alTerminar?.();
+            setCambio(null);
+          }}
         />
       )}
       {aCargo && (
@@ -394,10 +413,7 @@ function AgregarPersonaModal({ perfil, perfiles, otras, onCerrar, onAgregar }) {
               )}
               <button
                 className="btn peq"
-                onClick={() => {
-                  onAgregar(x.id);
-                  setAgregadas((l) => [...l, `${x.nombres} ${x.apellidos}`]);
-                }}
+                onClick={() => onAgregar(x, () => setAgregadas((l) => [...l, `${x.nombres} ${x.apellidos}`]))}
               >
                 <FiPlus /> Agregar
               </button>
@@ -412,6 +428,85 @@ function AgregarPersonaModal({ perfil, perfiles, otras, onCerrar, onAgregar }) {
       </ul>
       {agregadas.length > 0 && <div className="aviso info">Agregadas: {agregadas.join(', ')}.</div>}
       <small className="nota">Si la persona ya tenía otro perfil, al agregarla aquí deja el anterior.</small>
+    </Modal>
+  );
+}
+
+// Aviso antes de cambiar el perfil de una persona: qué gana, qué pierde y qué queda en la bitácora
+function ConfirmarCambioPerfil({ cambio, perfiles, zonas, onCerrar, onConfirmar }) {
+  const { persona, perfilId } = cambio;
+  const antes = perfiles.find((p) => p.id === persona.perfilId);
+  const despues = perfiles.find((p) => p.id === perfilId);
+  const app = (p) => !!p?.permisos.some((c) => PERMISOS_APP[c]);
+  const web = (p) => !!p?.permisos.some((c) => PERMISOS_WEB[c]);
+  const usa = (p) =>
+    !p
+      ? 'nada (sin acceso)'
+      : app(p) && web(p)
+        ? 'la app y la web'
+        : app(p)
+          ? 'la app'
+          : web(p)
+            ? 'la web'
+            : 'nada (el perfil no tiene permisos)';
+  const nombre = `${persona.nombres} ${persona.apellidos}`;
+  const efectos = [];
+  if (!despues) efectos.push(['error', 'Quedará sin perfil: no podrá entrar a la app ni a la web.']);
+  if (app(antes) && !app(despues))
+    efectos.push(['advertencia', 'Dejará de usar la app: el GPS ya no lo seguirá y no saldrá en el mapa.']);
+  if (!app(antes) && app(despues))
+    efectos.push(['info', 'Usará la app: el GPS lo seguirá dentro de su horario (debe activar su celular).']);
+  if (web(antes) && !web(despues)) {
+    efectos.push(['advertencia', 'Ya no podrá entrar a la web.']);
+    if (zonas.length) efectos.push(['advertencia', `Perderá sus zonas a cargo: ${zonas.join(', ')}.`]);
+  }
+  if (!web(antes) && web(despues)) {
+    efectos.push(['info', 'Podrá entrar a la web con su correo y ver la información que permite el perfil.']);
+    if (!persona.correo)
+      efectos.push([
+        'advertencia',
+        'No tiene correo registrado: agrégalo en Trabajadores para que pueda entrar a la web.',
+      ]);
+  }
+  if (despues)
+    efectos.push([
+      'info',
+      `Tendrá los ${despues.permisos.length} permisos del perfil ${despues.nombre}${antes ? ` y dejará los de ${antes.nombre}` : ''}.`,
+    ]);
+  return (
+    <Modal
+      titulo="Cambiar perfil"
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <button className="btn" onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button className={`btn ${despues ? 'primario' : 'peligro'}`} onClick={onConfirmar}>
+            {despues ? 'Sí, cambiar perfil' : 'Sí, quitar perfil'}
+          </button>
+        </>
+      }
+    >
+      <p>
+        Vas a cambiar el perfil de <strong>{nombre}</strong>:
+      </p>
+      <div className="cambio-perfil">
+        <span className="chip muted">{antes?.nombre ?? 'Sin perfil'}</span>
+        <span>→</span>
+        <span className={`chip ${despues ? 'info' : 'danger'}`}>{despues?.nombre ?? 'Sin perfil'}</span>
+      </div>
+      <p className="nota">
+        Hoy usa <strong>{usa(antes)}</strong>. Después usará <strong>{usa(despues)}</strong>.
+      </p>
+      <ul className="efectos-cambio">
+        {efectos.map(([tipo, texto]) => (
+          <li key={texto} className={`aviso ${tipo}`}>
+            {texto}
+          </li>
+        ))}
+      </ul>
+      <small className="nota">El cambio queda en la bitácora: quién lo hizo, a quién y cuándo.</small>
     </Modal>
   );
 }

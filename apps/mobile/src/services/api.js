@@ -126,6 +126,11 @@ export const api = {
   // Con Supabase: select de documentos_trabajador del propio trabajador (la RLS de 0011 decide quién ve cada uno).
   getDocumentosAdicionales: () => documentosAdicionales,
   // Con Supabase: sube la foto al bucket privado "documentos" y crea una nueva versión (la anterior se conserva).
+  // Datos del vehículo propio que completa el trabajador (la empresa solo registró la placa)
+  guardarDatosVehiculo: async (datos) => {
+    await espera(400);
+    console.log('[demo] datos del vehículo', datos);
+  },
   subirDocumentoVehiculo: async (doc) => {
     await espera(500);
     console.log('[demo] documento', doc.id, doc.vence, `${doc.foto?.pesoKB ?? '?'} KB`);

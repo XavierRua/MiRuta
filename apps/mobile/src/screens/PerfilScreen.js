@@ -13,7 +13,12 @@ import { Permiso } from '../context/PermisosContext';
 export default function PerfilScreen({ navigation }) {
   const { vinculo } = useSesion();
   const { yo, vehiculo, horario } = api.getPerfil();
-  const { todos } = useDocumentos();
+  const { todos, vehiculo: registro } = useDocumentos();
+  // Si completó los datos de su vehículo propio, se muestran esos
+  const d = registro.datos;
+  const descripcionVehiculo = d
+    ? `${d.marca} ${d.linea} · ${d.anio} · ${d.color} · ${d.cilindraje} cc`
+    : vehiculo.descripcion;
   const { picoPlacaPropio, guardarPicoPlaca } = useJornadaDia();
   const docsVehiculo = todos.filter((d) => d.grupo === 'vehiculo');
   const docsAdicionales = todos.filter((d) => d.grupo === 'adicional');
@@ -42,7 +47,7 @@ export default function PerfilScreen({ navigation }) {
           <Seccion titulo="Mi vehículo">
             <View style={s.placaFila}>
               <Text style={s.placa}>{vehiculo.placa}</Text>
-              <Text style={s.vehDesc}>{vehiculo.descripcion}</Text>
+              <Text style={s.vehDesc}>{descripcionVehiculo}</Text>
             </View>
             <Fila k="Propietario" v={vehiculo.propietario} />
             {(porVencer > 0 || vencidos > 0) && (

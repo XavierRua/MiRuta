@@ -5,6 +5,7 @@ import Modal from '../components/Modal';
 import { useEmpresa } from '../hooks/useEmpresa';
 import { diasPara, formatoFecha } from '../utils/fechas';
 function Vence({ fecha }) {
+  if (!fecha) return <span className="chip warn">Pendiente (app)</span>;
   const d = diasPara(fecha);
   const clase = d < 0 ? 'danger' : d <= 30 ? 'warn' : 'ok';
   const texto = d < 0 ? `Vencido hace ${-d} días` : d <= 30 ? `Vence en ${d} días` : formatoFecha(fecha);
@@ -50,10 +51,18 @@ export default function VehiculosScreen() {
                 </td>
                 <td>{v.tipo}</td>
                 <td>
-                  <strong>{v.marca}</strong>
-                  <small className="bloque">
-                    {v.modelo} · {v.cilindraje} cc · {v.color}
-                  </small>
+                  {v.marca ? (
+                    <>
+                      <strong>{v.marca}</strong>
+                      <small className="bloque">
+                        {v.modelo} · {v.cilindraje} cc · {v.color}
+                      </small>
+                    </>
+                  ) : (
+                    <span className="chip warn" title="El trabajador completa los datos y documentos en la app">
+                      Datos pendientes: los completa el trabajador en la app
+                    </span>
+                  )}
                 </td>
                 <td>
                   {v.propietario === 'Trabajador' ? (
