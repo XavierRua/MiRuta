@@ -2937,3 +2937,342 @@ nav button.titulo-grupo svg {
   margin: 0;
   padding: 8px 12px;
 }
+/* Trabajador nuevo: con qué vehículo trabaja */
+.opciones-vehiculo {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.opcion-vehiculo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.opcion-vehiculo input {
+  display: none;
+}
+.opcion-vehiculo small {
+  color: var(--suave);
+}
+.opcion-vehiculo.sel {
+  border-color: var(--primario);
+  background: #fff7ed;
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.15);
+}
+/* Mapa en vivo: botón personalizado junto a los estados */
+.chip-personal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.chip.personal {
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px dashed #fdba74;
+}
+.chip.personal.sel {
+  border-style: solid;
+  border-color: #ea580c;
+}
+.chip-config {
+  font-size: 14px;
+  color: var(--suave);
+}
+.chip-config:hover {
+  color: var(--primario);
+}
+.menu-cuadro.arriba {
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: auto;
+}
+.leyenda {
+  position: relative;
+}
+/* Mapa en vivo: grupos de trabajadores, visitas del día y punto de referencia */
+.grupo-marcador {
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #0f172a;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.grupo-marcador strong {
+  font-size: 16px;
+  line-height: 1;
+  color: #0f172a;
+}
+.grupo-marcador span {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+.grupo-marcador b {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.visita-marcador {
+  width: 22px;
+  height: 22px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--c);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+  display: grid;
+  place-items: center;
+}
+.visita-marcador i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+}
+.referencia-marcador {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(124, 58, 237, 0.25);
+  border: 3px solid #7c3aed;
+  box-shadow: 0 0 0 6px rgba(124, 58, 237, 0.12);
+}
+.mapa-botones {
+  flex-wrap: wrap;
+  right: 18px;
+}
+.btn.activo-btn {
+  background: #fff7ed;
+  border-color: var(--primario);
+  color: #9a3412;
+}
+.leyenda-visitas {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 500;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+  padding: 6px 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+}
+.leyenda-visitas span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.leyenda-visitas i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+/* ¿Quién está más cerca? */
+.cercania {
+  position: absolute;
+  left: 18px;
+  bottom: 60px;
+  width: 330px;
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+  z-index: 600;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.18);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cercania-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cercania-cab strong {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #6d28d9;
+}
+.cercania-buscar {
+  display: flex;
+  gap: 6px;
+}
+.cercania-buscar input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.cercania-opciones,
+.cercania-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cercania-opciones button {
+  background: #f8fafc;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+  width: 100%;
+}
+.cercania-lista button {
+  display: grid;
+  grid-template-columns: 18px 28px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+}
+.cercania-lista button:hover {
+  background: #f5f3ff;
+}
+.cercania-lista em {
+  font-style: normal;
+  font-weight: 700;
+  color: #6d28d9;
+}
+.cercania-lista b {
+  color: #6d28d9;
+}
+/* Avisos emergentes de alertas nuevas */
+.avisos-emergentes {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1500;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.avisos-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #0f172a;
+  color: #fff;
+  border-radius: 10px;
+  padding: 6px 10px 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.avisos-cab .icono {
+  color: #fff;
+  font-size: 16px;
+}
+.aviso-emergente {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2);
+  padding: 10px;
+  animation: entrar-aviso 0.25s ease-out;
+}
+.aviso-emergente .ic {
+  color: #dc2626;
+  font-size: 18px;
+  margin-top: 2px;
+}
+.aviso-emergente p {
+  margin: 2px 0;
+  font-size: 13px;
+}
+.aviso-emergente small {
+  color: var(--suave);
+}
+.aviso-emergente .acciones {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+@keyframes entrar-aviso {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+/* Mensaje rápido */
+.barra-seleccion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  flex: none;
+}
+.lista-trabajadores li.marcado {
+  background: #f0f9ff;
+  outline: 1px solid #bae6fd;
+}
+.destinatarios,
+.plantillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.plantillas small {
+  width: 100%;
+  color: var(--suave);
+}
+.toast-ok {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: #16a34a;
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-weight: 600;
+  z-index: 1600;
+  animation: toast-ok 3s forwards;
+}
+@keyframes toast-ok {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

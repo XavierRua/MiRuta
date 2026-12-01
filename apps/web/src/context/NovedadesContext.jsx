@@ -48,6 +48,8 @@ export function NovedadesProvider({ children }) {
   const [actividades, setActividades] = useState(() => leer('miruta.actividades', null) ?? actividadesEjemplo());
   const [apagados, setApagados] = useState(() => leer('miruta.apagados', []));
   const [exclusiones, setExclusiones] = useState(() => leer('miruta.exclusiones', []));
+  // Mensajes rápidos enviados desde el Mapa en vivo (uno por trabajador, con la hora en que lo leyó)
+  const [mensajes, setMensajes] = useState(() => leer('miruta.mensajes', []));
 
   const guardarFormularios = (f) => {
     const todos = { ...formulariosPorEmpresa, [empresaActual]: f };
@@ -70,6 +72,26 @@ export function NovedadesProvider({ children }) {
     setApagados(nuevos);
     escribir('miruta.apagados', nuevos);
     registrar({ accion: 'Apagó el GPS', detalle: `${nombre(registro.trabajadorId)} · ${registro.motivo}` });
+  };
+  // Mensaje rápido a uno o varios trabajadores: les llega a la campana de la app (y como notificación).
+  // Con Supabase: enviar_mensaje_rapido (0026), que guarda una notificación por trabajador y la empuja al celular.
+  const enviarMensaje = ({ trabajadorIds, texto, por }) => {
+    const hora = new Date().toISOString();
+    const nuevos = trabajadorIds.map((trabajadorId, i) => ({
+      id: `msg-${Date.now()}-${i}`,
+      trabajadorId,
+      texto,
+      por,
+      hora,
+      leidaEn: null,
+    }));
+    const todos = [...nuevos, ...mensajes];
+    setMensajes(todos);
+    escribir('miruta.mensajes', todos);
+    registrar({
+      accion: 'Envió un mensaje rápido',
+      detalle: `${trabajadorIds.map(nombre).join(', ')} · "${texto}"`,
+    });
   };
   // Excluir horas de reporte (capacitaciones): no cuentan para la eficiencia
   const guardarExclusion = (ex) => {
@@ -135,6 +157,8 @@ export function NovedadesProvider({ children }) {
         guardarParte,
         apagados,
         apagarGps,
+        mensajes,
+        enviarMensaje,
         exclusiones,
         guardarExclusion,
         quitarExclusion,

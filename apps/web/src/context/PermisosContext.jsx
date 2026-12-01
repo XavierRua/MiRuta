@@ -19,6 +19,7 @@ const JEFE = {
     'web.pausas.ver',
     'web.incidentes.ver',
     'web.gps.apagar',
+    'web.mensajes.enviar',
     'web.ausentismo.ver',
     'web.reportes.excluirHoras',
     'web.notificaciones.ver',
@@ -127,20 +128,39 @@ export function PermisosProvider({ children }) {
     esAdministrador || !miPersona?.usaWeb || !gruposDe(miPersona.id).length ? null : gruposDe(miPersona.id);
   // Crear un empleado (pestaña Trabajadores). Queda sin perfil: no entra a la app ni a la web hasta que se le asigne
   // uno. Con Supabase: Edge Function "crear-empleado" (crea su usuario y su ficha en trabajadores; 0025).
-  const crearEmpleado = (datosPersona) => {
+  // Si trae su vehículo propio, también queda registrado en Vehículos (propietario: trabajador).
+  const crearEmpleado = ({ vehiculoNuevo, ...datosPersona }) => {
     const id = `w${Date.now().toString(36)}`;
     const nuevo = { id, empresaId, ...datosPersona, creadoEn: new Date().toISOString() };
     guardar({
       ...datos,
       empleados: { ...(datos.empleados ?? {}), [empresaId]: [...(datos.empleados?.[empresaId] ?? []), nuevo] },
+      ...(vehiculoNuevo
+        ? {
+            vehiculos: {
+              ...(datos.vehiculos ?? {}),
+              [empresaId]: [...(datos.vehiculos?.[empresaId] ?? []), { ...vehiculoNuevo, empresaId }],
+            },
+          }
+        : {}),
     });
     registrar({
       accion: 'Creó un empleado',
       detalle: `${nuevo.nombres} ${nuevo.apellidos} · ${nuevo.cargo}`,
-      despues: 'Sin perfil',
+      despues: nuevo.vehiculoPlaca
+        ? `Sin perfil · vehículo ${nuevo.vehiculoPlaca} (${vehiculoNuevo ? 'propio' : 'de la empresa'})`
+        : 'Sin perfil · sin vehículo',
     });
     return nuevo;
   };
+  // Vehículos de la empresa (ejemplo + los registrados aquí), con quién los usa
+  const vehiculosEmpresa = [...api.getVehiculos(empresaId), ...(datos.vehiculos?.[empresaId] ?? [])].map((x) => {
+    const nuevos = (datos.empleados?.[empresaId] ?? [])
+      .filter((e) => e.vehiculoPlaca === x.placa)
+      .map((e) => `${e.nombres} ${e.apellidos}`);
+    const usan = [x.asignadoA, ...nuevos].filter(Boolean);
+    return { ...x, asignadoA: usan.length ? usan.join(', ') : null };
+  });
   const cambiarGruposACargo = (personaId, grupos) => {
     const persona = personas.find((x) => x.id === personaId);
     const antes = gruposDe(personaId);
@@ -266,6 +286,7 @@ export function PermisosProvider({ children }) {
         misGrupos,
         cambiarGruposACargo,
         crearEmpleado,
+        vehiculosEmpresa,
         totalPermisos: Object.keys(PERMISOS_APP).length + Object.keys(PERMISOS_WEB).length,
       }}
     >

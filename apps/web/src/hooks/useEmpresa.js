@@ -8,7 +8,7 @@ import { usePermisos } from '../context/PermisosContext';
 // Los empleados nuevos (creados en Trabajadores) aparecen aquí cuando tengan perfil de app y activen su celular.
 export function useEmpresa() {
   const { empresaId } = useSesion();
-  const { misGrupos, personas } = usePermisos() ?? {};
+  const { misGrupos, personas, vehiculosEmpresa } = usePermisos() ?? {};
   // Solo los empleados cuyo perfil usa la app (los que el GPS sigue). Sin perfil o solo web → no salen aquí.
   const conApp = personas?.filter((p) => p.usaApp).map((p) => p.id);
   const clave = `${misGrupos?.join('|') ?? ''}#${conApp?.join('|') ?? ''}`;
@@ -21,6 +21,7 @@ export function useEmpresa() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [empresaId, clave],
   );
-  const vehiculos = useMemo(() => api.getVehiculos(empresaId), [empresaId]);
+  // Incluye los vehículos propios registrados al crear un trabajador
+  const vehiculos = vehiculosEmpresa ?? api.getVehiculos(empresaId);
   return { empresaId, trabajadores, vehiculos };
 }

@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FiAlertTriangle,
   FiBattery,
+  FiCalendar,
+  FiCheckSquare,
   FiClock,
+  FiCrosshair,
+  FiMessageSquare,
   FiMaximize,
   FiMinimize,
   FiNavigation,
@@ -10,6 +14,7 @@ import {
   FiPower,
   FiRefreshCw,
   FiSettings,
+  FiStar,
   FiUsers,
   FiWifiOff,
   FiX,
@@ -28,9 +33,42 @@ import ChipEficiencia from '../components/ChipEficiencia';
 import ApagarGpsModal from '../components/ApagarGpsModal';
 import { useNovedades } from '../context/NovedadesContext';
 import { usePermisos } from '../context/PermisosContext';
+import { useProgramacion } from '../context/ProgramacionContext';
+import { alertaInfo } from '../constants/alertas';
+import { generarVisitas } from '../utils/visitas';
+import CercaniaPanel from '../components/mapa/CercaniaPanel';
+import AvisosAlertas, { sonarAviso } from '../components/mapa/AvisosAlertas';
+import MensajeRapidoModal from '../components/mapa/MensajeRapidoModal';
 
 const SEGUNDOS_ACTUALIZAR = 30; // cada cuánto se actualiza solo (con Supabase: en tiempo real)
-const CLAVE_CUADRO = 'miruta.mapa.cuadroPersonal';
+const CLAVE_BOTON = 'miruta.mapa.botonPersonal';
+const CLAVE_SONIDO = 'miruta.mapa.sonidoAlertas';
+const CLAVE_VISITAS = 'miruta.mapa.verVisitas';
+const leerSiNo = (clave, defecto) => {
+  try {
+    const v = localStorage.getItem(clave);
+    return v == null ? defecto : v === '1';
+  } catch {
+    return defecto;
+  }
+};
+const guardarSiNo = (clave, v) => {
+  try {
+    localStorage.setItem(clave, v ? '1' : '0');
+  } catch {
+    // queda en memoria
+  }
+};
+const horaCorta = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+// Lee una opción guardada en este navegador (si no existe o ya no es válida, usa la de por defecto)
+const leerOpcion = (clave, defecto) => {
+  try {
+    const v = localStorage.getItem(clave);
+    return OPCIONES_CUADRO[v] ? v : defecto;
+  } catch {
+    return defecto;
+  }
+};
 
 // Fuera de su horario no se muestra dónde está la persona (Habeas Data). Dentro del horario sí, aunque esté
 // sin reporte o con el teléfono apagado (se ve su última ubicación).
@@ -78,7 +116,7 @@ function avisosDe(t, ind) {
 }
 const gravedad = (t, ind) => (enJornada(t) ? Math.max(0, ...avisosDe(t, ind).map((a) => a.nivel)) : -1);
 
-// Opciones del cuadro personalizable (cada persona elige cuál ver; se recuerda en este navegador)
+// Opciones del botón personalizado (cada persona elige cuál ver; se recuerda en este navegador)
 const OPCIONES_CUADRO = {
   geocercas: { texto: 'Dentro de geocercas', cumple: (t) => enJornada(t) && !!t.geocercaActual },
   fueraGeocercas: { texto: 'Fuera de geocercas', cumple: (t) => enJornada(t) && !t.geocercaActual },
@@ -100,7 +138,7 @@ function cumpleFiltro(t, filtro, ind) {
   if (filtro === 'activos') return t.estado === 'en_ruta' || t.estado === 'detenido';
   const [tipo, valor] = filtro.split(':');
   if (tipo === 'estado') return t.estado === valor;
-  if (tipo === 'cuadro') return OPCIONES_CUADRO[valor]?.cumple(t, ind) ?? true;
+  if (tipo === 'cuadro' || tipo === 'boton') return OPCIONES_CUADRO[valor]?.cumple(t, ind) ?? true;
   return true;
 }
 const textoFiltro = (filtro) =>
@@ -108,7 +146,7 @@ const textoFiltro = (filtro) =>
     ? 'Trabajadores activos'
     : filtro?.startsWith('estado:')
       ? estadoInfo[filtro.slice(7)]?.texto
-      : OPCIONES_CUADRO[filtro?.slice(7)]?.texto;
+      : OPCIONES_CUADRO[filtro?.split(':')[1]]?.texto;
 
 const textoHace = (seg) =>
   seg < 5 ? 'hace un momento' : seg < 60 ? `hace ${seg} s` : `hace ${Math.floor(seg / 60)} min`;
@@ -119,7 +157,7 @@ const celular = (tel) => {
 };
 
 export default function MapaVivoScreen() {
-  const { apagados, apagarGps } = useNovedades();
+  const { apagados, apagarGps, mensajes, enviarMensaje } = useNovedades();
   const [apagando, setApagando] = useState(null);
   const apagadoHoy = (id) =>
     apagados.find((a) => a.trabajadorId === id && new Date(a.hora).toDateString() === new Date().toDateString());
@@ -133,15 +171,33 @@ export default function MapaVivoScreen() {
   const [filtro, setFiltro] = useState(null);
   const [grupo, setGrupo] = useState(''); // '' todos · 'g:Zona Norte' · 's:u2' (supervisor)
   const [verTodos, setVerTodos] = useState(0);
-  const [cuadro, setCuadro] = useState(() => {
+  // Avisos emergentes de alertas nuevas y su sonido (se recuerda en este navegador)
+  const [avisos, setAvisos] = useState([]);
+  const [alertasDemo, setAlertasDemo] = useState([]);
+  const [sonido, setSonido] = useState(() => leerSiNo(CLAVE_SONIDO, true));
+  // ¿Quién está más cerca?
+  const [cercania, setCercania] = useState(false);
+  const [punto, setPunto] = useState(null);
+  // Visitas de hoy en el mapa
+  const [verVisitas, setVerVisitas] = useState(() => leerSiNo(CLAVE_VISITAS, false));
+  // Mensaje rápido: selección de varios trabajadores y a quiénes se les escribe
+  const [seleccionando, setSeleccionando] = useState(false);
+  const [marcados, setMarcados] = useState([]);
+  const [mensajeA, setMensajeA] = useState(null);
+  const [enviado, setEnviado] = useState(null);
+  // Botón personalizado junto a los estados (En ruta, Detenido…): cada persona elige qué filtra
+  const [boton, setBoton] = useState(() => leerOpcion(CLAVE_BOTON, 'conAvisos'));
+  const [eligiendoBoton, setEligiendoBoton] = useState(false);
+  const elegirBoton = (k) => {
+    if (filtro === `boton:${boton}`) setFiltro(`boton:${k}`);
+    setBoton(k);
+    setEligiendoBoton(false);
     try {
-      const v = localStorage.getItem(CLAVE_CUADRO);
-      return OPCIONES_CUADRO[v] ? v : 'geocercas';
+      localStorage.setItem(CLAVE_BOTON, k);
     } catch {
-      return 'geocercas';
+      // queda en memoria
     }
-  });
-  const [eligiendoCuadro, setEligiendoCuadro] = useState(false);
+  };
 
   // Hora de actualización: se actualiza sola cada 30 s o con el botón
   const [actualizado, setActualizado] = useState(() => Date.now());
@@ -183,20 +239,50 @@ export default function MapaVivoScreen() {
   const activos = base.filter((t) => t.estado === 'en_ruta' || t.estado === 'detenido').length;
   const kmHoy = base.reduce((s, t) => s + t.kmHoy, 0);
   const nombres = new Set(base.map((t) => `${t.nombres} ${t.apellidos}`));
-  const abiertas = api
-    .getAlertas(indicadores.limiteVelocidad)
-    .filter((a) => a.estado === 'abierta' && (!a.trabajador || nombres.has(a.trabajador))).length;
-  const nCuadro = base.filter((t) => OPCIONES_CUADRO[cuadro].cumple(t, indicadores)).length;
-  const elegirCuadro = (v) => {
-    if (filtro === `cuadro:${cuadro}`) setFiltro(`cuadro:${v}`);
-    setCuadro(v);
-    setEligiendoCuadro(false);
-    try {
-      localStorage.setItem(CLAVE_CUADRO, v);
-    } catch {
-      // queda en memoria
-    }
+  const alertasAbiertas = [...api.getAlertas(indicadores.limiteVelocidad), ...alertasDemo].filter(
+    (a) => a.estado === 'abierta' && (!a.trabajador || nombres.has(a.trabajador)),
+  );
+  const abiertas = alertasAbiertas.length;
+  // Avisos emergentes: alertas que llegan mientras se mira el mapa. Las que ya estaban al abrir no se avisan.
+  // Con Supabase llegan en tiempo real (suscripción a la tabla alertas); en la demo, con "Simular alerta".
+  const vistas = useRef(null);
+  if (vistas.current === null) vistas.current = new Set(alertasAbiertas.map((a) => a.id));
+  useEffect(() => {
+    const nuevas = alertasAbiertas.filter((a) => !vistas.current.has(a.id));
+    if (!nuevas.length) return;
+    nuevas.forEach((a) => vistas.current.add(a.id));
+    setAvisos((l) => [
+      ...nuevas.map((a) => ({
+        id: a.id,
+        titulo: alertaInfo[a.tipo]?.texto ?? 'Alerta',
+        mensaje: a.mensaje,
+        trabajador: a.trabajador,
+        trabajadorId: lista.find((t) => `${t.nombres} ${t.apellidos}` === a.trabajador)?.id,
+        hora: a.hora,
+      })),
+      ...l,
+    ]);
+    if (sonido) sonarAviso();
+  }, [alertasAbiertas.map((a) => a.id).join('|')]);
+  // Demo: simula una alerta nueva (exceso de velocidad de alguien que está en ruta)
+  const simularAlerta = () => {
+    const enRuta = base.filter((t) => t.estado === 'en_ruta');
+    const t = enRuta[alertasDemo.length % Math.max(1, enRuta.length)];
+    if (!t) return;
+    const vel = indicadores.limiteVelocidad + 8 + ((alertasDemo.length * 7) % 20);
+    setAlertasDemo((l) => [
+      ...l,
+      {
+        id: `demo-${Date.now()}`,
+        tipo: 'exceso_velocidad',
+        trabajador: `${t.nombres} ${t.apellidos}`,
+        mensaje: `${vel} km/h (límite ${indicadores.limiteVelocidad} km/h)`,
+        hora: horaCorta(new Date()),
+        estado: 'abierta',
+      },
+    ]);
   };
+  const nGeocercas = base.filter((t) => OPCIONES_CUADRO.geocercas.cumple(t, indicadores)).length;
   const alternar = (f) => setFiltro((actual) => (actual === f ? null : f));
 
   // Lista: primero los que tienen problemas (lo más grave arriba); fuera de horario al final
@@ -210,6 +296,61 @@ export default function MapaVivoScreen() {
     );
   // En el mapa solo los que están en su jornada
   const enMapa = visibles.filter(enJornada);
+
+  // Visitas de hoy de los trabajadores que se ven: cumplida (verde), pendiente (naranja), atrasada o no cumplida (rojo)
+  const { programaciones } = useProgramacion();
+  const idsVisibles = visibles.map((t) => t.id).join('|');
+  const visitasHoy = useMemo(() => {
+    if (!verVisitas) return [];
+    const ini = new Date();
+    ini.setHours(0, 0, 0, 0);
+    const ahoraD = new Date();
+    const ahoraMin = ahoraD.getHours() * 60 + ahoraD.getMinutes();
+    const ids = visibles.map((t) => t.id);
+    return generarVisitas(programaciones, ids, ini, new Date(ini)).flatMap((v) => {
+      const t = lista.find((x) => x.id === v.trabajadorId);
+      const [h, m] = v.horaEstimada.split(':').map(Number);
+      const atrasada = v.estado === 'pendiente' && h * 60 + m + 15 < ahoraMin; // 15 min de gracia
+      return (v.programacion.puntos ?? []).map((pt, i) => {
+        // En una ruta, los primeros puntos visitados quedan cumplidos
+        const estado =
+          v.tipo === 'ruta' && v.puntosVisitados != null && v.estado !== 'cumplida'
+            ? i < v.puntosVisitados
+              ? 'cumplida'
+              : atrasada || v.estado === 'no_cumplida'
+                ? 'atrasada'
+                : 'pendiente'
+            : atrasada
+              ? 'atrasada'
+              : v.estado;
+        return {
+          id: `${v.id}-${i}`,
+          lat: pt.lat,
+          lng: pt.lng,
+          estado,
+          textoEstado: {
+            cumplida: 'Cumplida',
+            pendiente: 'Pendiente',
+            atrasada: 'Atrasada',
+            no_cumplida: 'No cumplida',
+          }[estado],
+          titulo: v.titulo,
+          punto: pt.nombre,
+          trabajador: t ? `${t.nombres} ${t.apellidos}` : '',
+          hora: v.horaEstimada,
+        };
+      });
+    });
+  }, [verVisitas, programaciones, idsVisibles]);
+  const conteoVisitas = (e) =>
+    visitasHoy.filter((v) =>
+      e === 'atrasada' ? v.estado === 'atrasada' || v.estado === 'no_cumplida' : v.estado === e,
+    ).length;
+
+  // Mensajes rápidos
+  const puedeMensaje = puede('web.mensajes.enviar');
+  const marcar = (id) => setMarcados((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  const ultimoMensaje = (id) => mensajes.find((m) => m.trabajadorId === id);
 
   const actual = lista.find((t) => t.id === sel);
   const ocultoActual = actual && !enJornada(actual);
@@ -245,31 +386,13 @@ export default function MapaVivoScreen() {
           <span>Kilómetros hoy</span>
           <strong>{kmHoy.toFixed(1)} km</strong>
         </div>
-        {/* Cuadro personalizable: cada persona elige qué contar */}
-        <div className={`kpi kpi-filtro kpi-personal ${filtro === `cuadro:${cuadro}` ? 'sel' : ''}`}>
-          <button className="kpi-area" onClick={() => alternar(`cuadro:${cuadro}`)}>
-            <span>{OPCIONES_CUADRO[cuadro].texto}</span>
-            <strong>{nCuadro}</strong>
-          </button>
-          <button
-            className="icono kpi-config"
-            title="Elegir qué muestra este cuadro"
-            onClick={() => setEligiendoCuadro((v) => !v)}
-          >
-            <FiSettings />
-          </button>
-          {eligiendoCuadro && (
-            <div className="menu-cuadro">
-              <small>¿Qué quieres ver en este cuadro?</small>
-              {Object.entries(OPCIONES_CUADRO).map(([k, o]) => (
-                <button key={k} className={k === cuadro ? 'sel' : ''} onClick={() => elegirCuadro(k)}>
-                  {o.texto}
-                  <em>{base.filter((t) => o.cumple(t, indicadores)).length}</em>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <button
+          className={`kpi kpi-filtro ${filtro === 'cuadro:geocercas' ? 'sel' : ''}`}
+          onClick={() => alternar('cuadro:geocercas')}
+        >
+          <span>Dentro de geocercas</span>
+          <strong>{nGeocercas}</strong>
+        </button>
         <button className="kpi kpi-alerta" onClick={() => irA('alertas')}>
           <span>Alertas abiertas</span>
           <strong>
@@ -313,6 +436,9 @@ export default function MapaVivoScreen() {
           <button className="btn peq" onClick={actualizar} title="Actualizar ahora">
             <FiRefreshCw /> Actualizar
           </button>
+          <button className="enlace" onClick={simularAlerta} title="Solo en la demo">
+            Simular alerta (demo)
+          </button>
         </span>
       </div>
 
@@ -324,11 +450,51 @@ export default function MapaVivoScreen() {
             value={buscar}
             onChange={(e) => setBuscar(e.target.value)}
           />
+          {puedeMensaje && (
+            <div className="barra-seleccion">
+              {seleccionando ? (
+                <>
+                  <span>
+                    {marcados.length} {marcados.length === 1 ? 'seleccionado' : 'seleccionados'}
+                  </span>
+                  <button className="enlace" onClick={() => setMarcados(visibles.map((t) => t.id))}>
+                    Todos
+                  </button>
+                  <button
+                    className="btn peq primario"
+                    disabled={!marcados.length}
+                    onClick={() => setMensajeA(lista.filter((t) => marcados.includes(t.id)))}
+                  >
+                    <FiMessageSquare /> Enviar mensaje
+                  </button>
+                  <button
+                    className="icono"
+                    title="Cancelar"
+                    onClick={() => {
+                      setSeleccionando(false);
+                      setMarcados([]);
+                    }}
+                  >
+                    <FiX />
+                  </button>
+                </>
+              ) : (
+                <button className="btn peq" onClick={() => setSeleccionando(true)}>
+                  <FiCheckSquare /> Seleccionar para enviar un mensaje
+                </button>
+              )}
+            </div>
+          )}
           <ul>
             {visibles.map((t) => {
               const avisos = avisosDe(t, indicadores);
               return (
-                <li key={t.id} className={sel === t.id ? 'sel' : ''} onClick={() => setSel(t.id)}>
+                <li
+                  key={t.id}
+                  className={`${sel === t.id ? 'sel' : ''} ${seleccionando && marcados.includes(t.id) ? 'marcado' : ''}`}
+                  onClick={() => (seleccionando ? marcar(t.id) : setSel(t.id))}
+                >
+                  {seleccionando && <input type="checkbox" checked={marcados.includes(t.id)} readOnly />}
                   <Avatar nombres={t.nombres} apellidos={t.apellidos} foto={t.foto} tam={38} />
                   <div className="datos">
                     <strong>
@@ -364,6 +530,35 @@ export default function MapaVivoScreen() {
                 {v.texto} · {base.filter((t) => t.estado === k).length}
               </button>
             ))}
+            {/* Botón personalizado: filtra por lo que cada persona elija con la ruedita */}
+            <span className="chip-personal">
+              <button
+                className={`chip personal chip-filtro ${filtro === `boton:${boton}` ? 'sel' : ''}`}
+                onClick={() => alternar(`boton:${boton}`)}
+                title={`Ver solo: ${OPCIONES_CUADRO[boton].texto}`}
+              >
+                <FiStar /> {OPCIONES_CUADRO[boton].texto} ·{' '}
+                {base.filter((t) => OPCIONES_CUADRO[boton].cumple(t, indicadores)).length}
+              </button>
+              <button
+                className="icono chip-config"
+                title="Elegir qué filtra este botón"
+                onClick={() => setEligiendoBoton((v) => !v)}
+              >
+                <FiSettings />
+              </button>
+              {eligiendoBoton && (
+                <div className="menu-cuadro arriba">
+                  <small>¿Qué quieres filtrar con este botón?</small>
+                  {Object.entries(OPCIONES_CUADRO).map(([k, o]) => (
+                    <button key={k} className={k === boton ? 'sel' : ''} onClick={() => elegirBoton(k)}>
+                      {o.texto}
+                      <em>{base.filter((t) => o.cumple(t, indicadores)).length}</em>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </span>
           </div>
         </section>
 
@@ -375,6 +570,10 @@ export default function MapaVivoScreen() {
             onSeleccionar={setSel}
             enfoque
             verTodos={verTodos}
+            agrupar
+            visitas={visitasHoy}
+            onClicMapa={cercania ? (lat, lng) => setPunto({ lat, lng, texto: '' }) : undefined}
+            puntoReferencia={cercania ? punto : null}
           />
           <div className="mapa-botones">
             <button
@@ -389,8 +588,52 @@ export default function MapaVivoScreen() {
             <button className="btn peq" onClick={pantallaCompleta}>
               {completa ? <FiMinimize /> : <FiMaximize />} {completa ? 'Salir' : 'Pantalla completa'}
             </button>
+            <button
+              className={`btn peq ${verVisitas ? 'activo-btn' : ''}`}
+              onClick={() => {
+                setVerVisitas(!verVisitas);
+                guardarSiNo(CLAVE_VISITAS, !verVisitas);
+              }}
+            >
+              <FiCalendar /> Visitas
+            </button>
+            <button
+              className={`btn peq ${cercania ? 'activo-btn' : ''}`}
+              onClick={() => {
+                setCercania(!cercania);
+                setPunto(null);
+              }}
+            >
+              <FiCrosshair /> ¿Quién está cerca?
+            </button>
             {completa && <span className="chip muted">Actualizado {textoHace(segundos)}</span>}
           </div>
+          {verVisitas && (
+            <div className="leyenda-visitas">
+              <strong>Visitas de hoy</strong>
+              <span>
+                <i style={{ background: '#16a34a' }} /> Cumplidas {conteoVisitas('cumplida')}
+              </span>
+              <span>
+                <i style={{ background: '#ea580c' }} /> Pendientes {conteoVisitas('pendiente')}
+              </span>
+              <span>
+                <i style={{ background: '#dc2626' }} /> Atrasadas {conteoVisitas('atrasada')}
+              </span>
+            </div>
+          )}
+          {cercania && (
+            <CercaniaPanel
+              punto={punto}
+              onPunto={setPunto}
+              trabajadores={enMapa}
+              onElegir={(id) => setSel(id)}
+              onCerrar={() => {
+                setCercania(false);
+                setPunto(null);
+              }}
+            />
+          )}
           <LeyendaDesplazamiento flotante />
           {actual && (
             <div className="ficha-flotante">
@@ -424,6 +667,17 @@ export default function MapaVivoScreen() {
                     <FaWhatsapp /> WhatsApp
                   </a>
                 </div>
+              )}
+              {puedeMensaje && (
+                <button className="btn peq ancho" onClick={() => setMensajeA([actual])}>
+                  <FiMessageSquare /> Mensaje a la app
+                </button>
+              )}
+              {ultimoMensaje(actual.id) && (
+                <small className="nota">
+                  Último mensaje ({horaCorta(new Date(ultimoMensaje(actual.id).hora))}): “
+                  {ultimoMensaje(actual.id).texto}” · {ultimoMensaje(actual.id).leidaEn ? 'Leído' : 'Sin leer'}
+                </small>
               )}
 
               <h4>Ahora</h4>
@@ -524,6 +778,39 @@ export default function MapaVivoScreen() {
           )}
         </section>
       </div>
+      <AvisosAlertas
+        avisos={avisos}
+        sonido={sonido}
+        onSonido={() => {
+          setSonido(!sonido);
+          guardarSiNo(CLAVE_SONIDO, !sonido);
+        }}
+        onVer={(a) => {
+          setFiltro(null);
+          setSel(a.trabajadorId);
+          setAvisos((l) => l.filter((x) => x.id !== a.id));
+        }}
+        onCerrar={(id) => setAvisos((l) => l.filter((x) => x.id !== id))}
+        onVerTodas={() => irA('alertas')}
+      />
+      {mensajeA && (
+        <MensajeRapidoModal
+          destinatarios={mensajeA}
+          onCerrar={() => setMensajeA(null)}
+          onEnviar={(texto) => {
+            enviarMensaje({ trabajadorIds: mensajeA.map((t) => t.id), texto, por: usuario?.nombre ?? 'La empresa' });
+            setEnviado(mensajeA.length);
+            setMensajeA(null);
+            setSeleccionando(false);
+            setMarcados([]);
+          }}
+        />
+      )}
+      {enviado && (
+        <div className="toast-ok" onAnimationEnd={() => setEnviado(null)}>
+          Mensaje enviado a {enviado} {enviado === 1 ? 'trabajador' : 'trabajadores'}
+        </div>
+      )}
       {apagando && (
         <ApagarGpsModal
           trabajador={apagando}

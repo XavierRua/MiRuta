@@ -20,6 +20,10 @@ export const PERMISOS_WEB = {
   'web.pausas.ver': { grupo: 'Novedades', texto: 'Ver las pausas y sus informes' },
   'web.incidentes.ver': { grupo: 'Novedades', texto: 'Ver y atender incidentes' },
   'web.gps.apagar': { grupo: 'Novedades', texto: 'Apagar manualmente el GPS de un trabajador' },
+  'web.mensajes.enviar': {
+    grupo: 'Mapa en vivo',
+    texto: 'Enviar mensajes rápidos a los trabajadores desde el mapa (les llegan a la app)',
+  },
   'web.ausentismo.ver': { grupo: 'Novedades', texto: 'Ver y descargar informes de ausentismo' },
   'web.reportes.excluirHoras': { grupo: 'Reportes', texto: 'Excluir horas de reporte (capacitaciones)' },
   'web.notificaciones.ver': {

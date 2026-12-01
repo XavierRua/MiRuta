@@ -146,7 +146,7 @@ const COLUMNAS = {
 // Novedades de la jornada del trabajador e informe de ausentismo, por trabajador y período, con descarga
 export default function NovedadesScreen() {
   const { empresaId, trabajadores } = useEmpresa();
-  const { apagados, formularios, actividades } = useNovedades();
+  const { apagados, formularios, actividades, mensajes } = useNovedades();
   const { indicadores } = useConfig();
   const { puede } = usePermisos();
   const visibles = PESTANAS.filter((p) => puede(p.permiso));
@@ -159,7 +159,7 @@ export default function NovedadesScreen() {
   const datos = useMemo(() => {
     if (error) return null;
     const lista = trab ? trabajadores.filter((t) => t.id === trab) : trabajadores;
-    return generarNovedades(
+    const r = generarNovedades(
       lista,
       deTextoFecha(filtro.desde),
       deTextoFecha(filtro.hasta),
@@ -172,7 +172,36 @@ export default function NovedadesScreen() {
         bateriaBajaPct: indicadores.bateriaBajaPct,
       },
     );
-  }, [trab, filtro, error, apagados, empresaId, trabajadores.length, formularios, actividades, indicadores]);
+    // Mensajes rápidos enviados desde el Mapa en vivo: también son notificaciones (con su lectura)
+    const desde = deTextoFecha(filtro.desde);
+    const hasta = deTextoFecha(filtro.hasta);
+    hasta.setHours(23, 59, 59, 999);
+    for (const m of mensajes) {
+      const t = lista.find((x) => x.id === m.trabajadorId);
+      const h = new Date(m.hora);
+      if (!t || h < desde || h > hasta) continue;
+      const min = h.getHours() * 60 + h.getMinutes();
+      const leida = !!m.leidaEn;
+      const fecha = new Date(h);
+      fecha.setHours(0, 0, 0, 0);
+      r.notificaciones.push({
+        fecha,
+        trabajadorId: t.id,
+        persona: `${t.nombres} ${t.apellidos}`,
+        enviada: `${h.getHours()}:${String(h.getMinutes()).padStart(2, '0')}`,
+        minutos: min,
+        tipo: 'Mensaje',
+        titulo: `Mensaje de ${m.por}`,
+        mensaje: m.texto,
+        leida,
+        leidaA: leida
+          ? `${new Date(m.leidaEn).getHours()}:${String(new Date(m.leidaEn).getMinutes()).padStart(2, '0')}`
+          : null,
+        minutosParaLeer: leida ? Math.round((new Date(m.leidaEn) - h) / 60000) : null,
+      });
+    }
+    return r;
+  }, [trab, filtro, error, apagados, mensajes, empresaId, trabajadores.length, formularios, actividades, indicadores]);
   const resIngresos = useMemo(() => (datos ? resumenIngresos(datos) : []), [datos]);
   const COLS_RESUMEN_INGRESOS = [
     'Trabajador',

@@ -1,5 +1,15 @@
-import { useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Circle, Polygon, Polyline, Tooltip, useMap } from 'react-leaflet';
+import { useEffect, useState } from 'react';
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Circle,
+  Polygon,
+  Polyline,
+  Tooltip,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { colorEstado } from '../constants/estados';
@@ -19,6 +29,132 @@ function iconoTrabajador(t, seleccionado, conModo) {
     tooltipAnchor: [0, -tam - 6],
   });
 }
+// Grupo de trabajadores cercanos: círculo con el número y puntos con el color de cada estado
+function iconoGrupo(grupo) {
+  const tam = grupo.length >= 10 ? 52 : 46;
+  const puntos = grupo
+    .slice(0, 6)
+    .map((t) => `<b style="background:${colorEstado[t.estado]}"></b>`)
+    .join('');
+  return L.divIcon({
+    className: '',
+    html: `<div class="grupo-marcador" style="width:${tam}px;height:${tam}px"><strong>${grupo.length}</strong><span>${puntos}</span></div>`,
+    iconSize: [tam, tam],
+    iconAnchor: [tam / 2, tam / 2],
+    tooltipAnchor: [0, -tam / 2],
+  });
+}
+// Visita del día: cumplida (verde), pendiente (naranja) o atrasada / no cumplida (rojo)
+const COLOR_VISITA = { cumplida: '#16a34a', pendiente: '#ea580c', atrasada: '#dc2626', no_cumplida: '#dc2626' };
+function iconoVisita(v) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="visita-marcador" style="--c:${COLOR_VISITA[v.estado]}"><i></i></div>`,
+    iconSize: [22, 28],
+    iconAnchor: [11, 28],
+    tooltipAnchor: [0, -26],
+  });
+}
+const iconoReferencia = L.divIcon({
+  className: '',
+  html: '<div class="referencia-marcador"></div>',
+  iconSize: [26, 26],
+  iconAnchor: [13, 13],
+});
+
+// Agrupa los trabajadores que en pantalla quedan a menos de 46 px (se recalcula al acercar o mover el mapa).
+// Así, con 50 o 100 trabajadores, el mapa no se vuelve un montón de fotos encima de otras.
+const DISTANCIA_GRUPO = 46;
+function MarcadoresAgrupados({ trabajadores, seleccionado, onSeleccionar, conModo }) {
+  const map = useMap();
+  const [, setVista] = useState(0);
+  useMapEvents({ zoomend: () => setVista((n) => n + 1), moveend: () => setVista((n) => n + 1) });
+  const grupos = [];
+  for (const t of trabajadores) {
+    if (t.id === seleccionado) {
+      grupos.push([t]); // el elegido siempre se ve solo
+      continue;
+    }
+    const p = map.latLngToContainerPoint([t.lat, t.lng]);
+    const cerca = grupos.find(
+      (g) => g[0].id !== seleccionado && Math.hypot(g.p.x - p.x, g.p.y - p.y) < DISTANCIA_GRUPO,
+    );
+    if (cerca) cerca.push(t);
+    else {
+      const g = [t];
+      g.p = p;
+      grupos.push(g);
+    }
+  }
+  return grupos.map((g) =>
+    g.length === 1 ? (
+      <MarcadorTrabajador
+        key={g[0].id}
+        t={g[0]}
+        seleccionado={seleccionado}
+        onSeleccionar={onSeleccionar}
+        conModo={conModo}
+      />
+    ) : (
+      <Marker
+        key={g.map((t) => t.id).join('-')}
+        position={[g.reduce((s, t) => s + t.lat, 0) / g.length, g.reduce((s, t) => s + t.lng, 0) / g.length]}
+        icon={iconoGrupo(g)}
+        eventHandlers={{
+          click: () =>
+            map.fitBounds(
+              g.map((t) => [t.lat, t.lng]),
+              { padding: [80, 80], maxZoom: 18 },
+            ),
+        }}
+      >
+        <Tooltip direction="top">
+          <strong>{g.length} trabajadores</strong>
+          <br />
+          {g
+            .slice(0, 5)
+            .map((t) => `${t.nombres} ${t.apellidos}`)
+            .join(', ')}
+          {g.length > 5 ? '…' : ''}
+          <br />
+          <small>Toca para acercar</small>
+        </Tooltip>
+      </Marker>
+    ),
+  );
+}
+
+function MarcadorTrabajador({ t, seleccionado, onSeleccionar, conModo }) {
+  return (
+    <Marker
+      position={[t.lat, t.lng]}
+      icon={iconoTrabajador(t, seleccionado === t.id, conModo)}
+      zIndexOffset={seleccionado === t.id ? 1000 : 0}
+      eventHandlers={{ click: () => onSeleccionar?.(t.id) }}
+    >
+      <Tooltip direction="top">
+        <strong>
+          {t.nombres} {t.apellidos}
+        </strong>
+        <br />
+        {t.vehiculoPlaca ?? 'Sin vehículo'} · {t.velocidad} km/h · {t.bateria} %
+        {conModo && t.modo && (
+          <>
+            <br />
+            {infoModo(t.modo, t.vehiculoTipo).emoji} {infoModo(t.modo, t.vehiculoTipo).texto}
+          </>
+        )}
+      </Tooltip>
+    </Marker>
+  );
+}
+
+// Clic en el mapa (para "¿Quién está más cerca?")
+function ClicMapa({ onClic }) {
+  useMapEvents({ click: (e) => onClic(e.latlng.lat, e.latlng.lng) });
+  return null;
+}
+
 // Mueve el mapa: acerca al trabajador elegido y, con "Ver a todos", encuadra a todos los del mapa
 function Enfoque({ trabajadores, seleccionado, verTodos }) {
   const map = useMap();
@@ -54,6 +190,10 @@ export default function Mapa({
   conModo = true, // permiso desplazamiento.ver
   enfoque = false, // Mapa en vivo: acercar al elegido y "Ver a todos"
   verTodos = 0, // cambia este número para volver a encuadrar a todos
+  agrupar = false, // Mapa en vivo: agrupar los trabajadores que quedan muy juntos
+  visitas = [], // visitas de hoy: { id, lat, lng, estado, titulo, punto, trabajador, hora }
+  onClicMapa, // si llega, un clic en el mapa marca un punto
+  puntoReferencia, // { lat, lng, texto }: punto de "¿Quién está más cerca?"
 }) {
   return (
     <MapContainer center={centro} zoom={zoom} className="mapa" scrollWheelZoom>
@@ -99,29 +239,45 @@ export default function Mapa({
         </Polyline>
       ))}
 
-      {trabajadores.map((t) => (
-        <Marker
-          key={t.id}
-          position={[t.lat, t.lng]}
-          icon={iconoTrabajador(t, seleccionado === t.id, conModo)}
-          zIndexOffset={seleccionado === t.id ? 1000 : 0}
-          eventHandlers={{ click: () => onSeleccionar?.(t.id) }}
-        >
+      {visitas.map((v) => (
+        <Marker key={v.id} position={[v.lat, v.lng]} icon={iconoVisita(v)} zIndexOffset={-500}>
           <Tooltip direction="top">
-            <strong>
-              {t.nombres} {t.apellidos}
-            </strong>
+            <strong>{v.punto}</strong>
             <br />
-            {t.vehiculoPlaca ?? 'Sin vehículo'} · {t.velocidad} km/h · {t.bateria} %
-            {conModo && t.modo && (
-              <>
-                <br />
-                {infoModo(t.modo, t.vehiculoTipo).emoji} {infoModo(t.modo, t.vehiculoTipo).texto}
-              </>
-            )}
+            {v.titulo} · {v.trabajador}
+            <br />
+            {v.hora} · {v.textoEstado}
           </Tooltip>
         </Marker>
       ))}
+
+      {onClicMapa && <ClicMapa onClic={onClicMapa} />}
+      {puntoReferencia && (
+        <Marker position={[puntoReferencia.lat, puntoReferencia.lng]} icon={iconoReferencia} zIndexOffset={2000}>
+          <Tooltip direction="top" permanent>
+            {puntoReferencia.texto || 'Punto elegido'}
+          </Tooltip>
+        </Marker>
+      )}
+
+      {agrupar ? (
+        <MarcadoresAgrupados
+          trabajadores={trabajadores}
+          seleccionado={seleccionado}
+          onSeleccionar={onSeleccionar}
+          conModo={conModo}
+        />
+      ) : (
+        trabajadores.map((t) => (
+          <MarcadorTrabajador
+            key={t.id}
+            t={t}
+            seleccionado={seleccionado}
+            onSeleccionar={onSeleccionar}
+            conModo={conModo}
+          />
+        ))
+      )}
     </MapContainer>
   );
 }
