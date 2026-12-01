@@ -5,6 +5,7 @@ import { diasEntre, fechaLarga, usePlataforma } from '../../context/PlataformaCo
 import { useSesion } from '../../context/SesionContext';
 import { useBitacora } from '../../context/BitacoraContext';
 import { aTextoFecha } from '../../utils/fechas';
+import { borrarArchivo, descargarArchivo, guardarArchivo, nuevoIdArchivo } from '../../utils/archivosDemo';
 
 const MAX_MB = 10;
 const fechaHora = (iso) =>
@@ -16,17 +17,24 @@ const fechaHora = (iso) =>
     minute: '2-digit',
   });
 
-// Lee el archivo elegido. En la demo, los archivos pequeños se guardan en el navegador para poder abrirlos;
-// los grandes solo mientras la página esté abierta. Con Supabase van a un bucket privado (migración 0019).
-function leerArchivo(archivo) {
-  return new Promise((resolve) => {
-    const base = { archivo: archivo.name, tamanoKB: Math.round(archivo.size / 1024) };
-    if (archivo.size > 400 * 1024) return resolve({ ...base, url: URL.createObjectURL(archivo), temporal: true });
-    const lector = new FileReader();
-    lector.onload = () => resolve({ ...base, url: lector.result });
-    lector.onerror = () => resolve({ ...base, url: null });
-    lector.readAsDataURL(archivo);
-  });
+// Guarda el archivo elegido (en la demo, en el navegador; con Supabase, en el bucket privado de la 0019)
+async function leerArchivo(archivo) {
+  const archivoId = nuevoIdArchivo();
+  await guardarArchivo(archivoId, archivo);
+  return { archivo: archivo.name, tamanoKB: Math.max(1, Math.round(archivo.size / 1024)), archivoId };
+}
+
+// Nombre del archivo que se descarga al hacer clic
+function Archivo({ v }) {
+  return (
+    <button
+      className="enlace enlace-archivo"
+      title="Descargar"
+      onClick={() => descargarArchivo(v.archivoId, v.archivo)}
+    >
+      <FiDownload /> {v.archivo}
+    </button>
+  );
 }
 
 // Documentos del cliente con versiones. Los sube el administrador de la aplicación o el de la empresa;
@@ -59,7 +67,12 @@ export default function DocumentosEmpresa({ empresa, esPlataforma }) {
     ev.target.value = '';
     if (!archivo || !destino.current) return;
     if (archivo.size > MAX_MB * 1024 * 1024) return setError(`El archivo pesa más de ${MAX_MB} MB.`);
-    const datos = await leerArchivo(archivo);
+    let datos;
+    try {
+      datos = await leerArchivo(archivo);
+    } catch {
+      return setError('No se pudo guardar el archivo en este navegador. Intenta de nuevo.');
+    }
     const texto = subirDocumento(empresa.id, destino.current, datos, usuario.nombre, !esPlataforma);
     registrar({ accion: 'Subió un documento', detalle: `${empresa.nombre} · ${texto}`, empresa: empresa.id });
     destino.current = null;
@@ -96,13 +109,7 @@ export default function DocumentosEmpresa({ empresa, esPlataforma }) {
                 <td>
                   {actual ? (
                     <>
-                      {actual.url ? (
-                        <a href={actual.url} target="_blank" rel="noreferrer" download={actual.archivo}>
-                          <FiDownload /> {actual.archivo}
-                        </a>
-                      ) : (
-                        actual.archivo
-                      )}
+                      <Archivo v={actual} />
                       <small className="bloque">
                         {fechaHora(actual.subidoEn)} · {actual.subidoPor}
                       </small>
@@ -153,6 +160,7 @@ export default function DocumentosEmpresa({ empresa, esPlataforma }) {
                       title="Borrar el documento con todas sus versiones"
                       onClick={() => {
                         if (!window.confirm(`¿Borrar "${d.nombre}" con todas sus versiones?`)) return;
+                        d.versiones.forEach((v) => borrarArchivo(v.archivoId));
                         borrarDocumento(d.id);
                         registrar({
                           accion: 'Borró un documento',
@@ -174,14 +182,7 @@ export default function DocumentosEmpresa({ empresa, esPlataforma }) {
                       {[...d.versiones].reverse().map((v, i) => (
                         <li key={v.id}>
                           <span>
-                            {i === 0 && <span className="chip ok">Actual</span>}{' '}
-                            {v.url ? (
-                              <a href={v.url} target="_blank" rel="noreferrer" download={v.archivo}>
-                                {v.archivo}
-                              </a>
-                            ) : (
-                              v.archivo
-                            )}{' '}
+                            {i === 0 && <span className="chip ok">Actual</span>} <Archivo v={v} />{' '}
                             <small>
                               · {fechaHora(v.subidoEn)} · {v.subidoPor} · {v.tamanoKB} KB
                             </small>
@@ -192,6 +193,7 @@ export default function DocumentosEmpresa({ empresa, esPlataforma }) {
                               onClick={() => {
                                 if (!window.confirm('¿Borrar esta versión?')) return;
                                 borrarVersion(d.id, v.id);
+                                borrarArchivo(v.archivoId);
                                 registrar({
                                   accion: 'Borró una versión de un documento',
                                   detalle: `${empresa.nombre} · ${d.nombre} · ${v.archivo}`,

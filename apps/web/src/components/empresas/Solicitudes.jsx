@@ -4,6 +4,7 @@ import Modal from '../Modal';
 import { usePlataforma } from '../../context/PlataformaContext';
 import { useSesion } from '../../context/SesionContext';
 import { useBitacora } from '../../context/BitacoraContext';
+import { descargarArchivo, guardarArchivo, nuevoIdArchivo } from '../../utils/archivosDemo';
 
 const VACIO = { nombre: '', cedula: '', cargo: '', telefono: '', correo: '' };
 const esCorreo = (c) => /^\S+@\S+\.\S+$/.test(String(c ?? '').trim());
@@ -88,13 +89,20 @@ export function SolicitudCambioModal({ empresa, onCerrar }) {
     !archivo && (tipo === 'carta' ? 'la carta firmada' : 'el correo (PDF o captura)'),
   ].filter(Boolean);
 
-  const enviar = () => {
+  const enviar = async () => {
+    const archivoId = nuevoIdArchivo();
+    await guardarArchivo(archivoId, archivo).catch(() => {});
     const sol = crearSolicitud(
       empresa.id,
       {
         nuevo,
         motivo: motivo.trim(),
-        soporte: { tipo, archivo: archivo.name, correoRemitente: tipo === 'correo' ? remitente.trim() : null },
+        soporte: {
+          tipo,
+          archivo: archivo.name,
+          archivoId,
+          correoRemitente: tipo === 'correo' ? remitente.trim() : null,
+        },
       },
       usuario.nombre,
     );
@@ -214,7 +222,13 @@ export function SolicitudItem({ solicitud: s, empresa, puedeResolver }) {
         <dt>Soporte</dt>
         <dd>
           <FiPaperclip /> {s.soporte.tipo === 'carta' ? 'Carta firmada' : `Correo desde ${s.soporte.correoRemitente}`} ·{' '}
-          {s.soporte.archivo}
+          <button
+            className="enlace"
+            title="Descargar"
+            onClick={() => descargarArchivo(s.soporte.archivoId, s.soporte.archivo)}
+          >
+            {s.soporte.archivo}
+          </button>
         </dd>
         {s.estado !== 'pendiente' && (
           <>
