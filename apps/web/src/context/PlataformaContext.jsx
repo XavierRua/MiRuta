@@ -501,6 +501,24 @@ export function PlataformaProvider({ children }) {
     guardar((s) => ({ empresas: [...s.empresas, nueva] }));
     return nueva;
   };
+  // Suspensión manual (incumplimiento, pausa pedida por el cliente, seguridad…): motivo obligatorio e historial.
+  // El cliente ve el motivo arriba en su web.
+  const suspenderEmpresa = (id, suspender, motivo, quien) =>
+    guardar((s) => ({
+      empresas: s.empresas.map((e) =>
+        e.id === id
+          ? {
+              ...e,
+              suspendidaManual: suspender,
+              suspension: suspender ? { motivo, fecha: ahora(), por: quien } : null,
+              suspensiones: [
+                { tipo: suspender ? 'suspendio' : 'reactivo', motivo, fecha: ahora(), por: quien },
+                ...(e.suspensiones ?? []),
+              ],
+            }
+          : e,
+      ),
+    }));
   const editarEmpresa = (id, cambio) =>
     guardar((s) => ({ empresas: s.empresas.map((e) => (e.id === id ? { ...e, ...cambio } : e)) }));
 
@@ -692,6 +710,7 @@ export function PlataformaProvider({ children }) {
         planDe,
         crearEmpresa,
         editarEmpresa,
+        suspenderEmpresa,
         guardarPlan,
         cambiarPlan,
         registrarPago,

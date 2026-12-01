@@ -267,3 +267,8 @@ Revisión de la pestaña **Empresas y planes** de la web. Todo esto lo maneja **
 - **Una sola prueba por NIT o cédula, para siempre** (el historial se conserva aunque la empresa se desactive).
 - Al crear una empresa, la web busca **coincidencias** con empresas anteriores: NIT o cédula, cédula del administrador o del representante, teléfonos, correos, dirección y, después, cédulas y celulares de los trabajadores. Si hay, avisa: "Posible prueba repetida".
 - Cuando exista el registro propio: la prueba la aprueba el administrador de la aplicación, prueba con límite de trabajadores y, más adelante, verificación del teléfono por código.
+
+### 8. Suspensión manual
+- Además de la suspensión automática (fin de la prueba o de los días adicionales sin pago), el administrador de la aplicación puede **suspender a mano**: incumplimiento del contrato, pausa pedida por el cliente, terminación del contrato, pago reversado o seguridad.
+- Pide **confirmación** y **motivo obligatorio**; al **reactivar**, una nota. Todo queda en la bitácora y en el historial de la empresa (Plan y pagos).
+- El cliente ve arriba en su web: "Cuenta suspendida por MiRuta. Motivo: …". Efectos iguales a la automática: la web solo consulta, la app no registra y los datos no se borran.

@@ -34,8 +34,11 @@ export default function App() {
             <strong>
               {estado.motivo === 'prueba'
                 ? 'Terminó la prueba gratis.'
-                : `Empresa suspendida${estado.motivo === 'pago' ? ' por falta de pago' : ''}.`}
+                : estado.motivo === 'manual'
+                  ? 'Cuenta suspendida por MiRuta.'
+                  : 'Empresa suspendida por falta de pago.'}
             </strong>{' '}
+            {estado.motivo === 'manual' && empresa.suspension?.motivo && <>Motivo: {empresa.suspension.motivo}. </>}
             La web queda solo para consultar y descargar informes, y la app no registra. Los datos se conservan.
             Comunícate con MiRuta para {estado.motivo === 'prueba' ? 'contratar un plan' : 'reactivarla'}.
           </div>

@@ -70,6 +70,14 @@ export default function PlanPagos({ empresa: e, editable }) {
         </div>
       </div>
 
+      {e.suspendidaManual && (
+        <div className="aviso error">
+          <strong>Suspendida a mano</strong>
+          {e.suspension?.fecha &&
+            ` el ${new Date(e.suspension.fecha).toLocaleDateString('es-CO')} por ${e.suspension.por}`}
+          . Motivo: {e.suspension?.motivo ?? 'sin motivo registrado'}.
+        </div>
+      )}
       {e.planPendiente && (
         <div className="aviso advertencia">
           Subió a <strong>{nombrePlan(e.planPendiente.planId)}</strong>: falta el pago de la diferencia,{' '}
@@ -165,6 +173,44 @@ export default function PlanPagos({ empresa: e, editable }) {
         </table>
       ) : (
         <p className="nota">Todavía no hay pagos registrados.</p>
+      )}
+
+      {(e.suspensiones ?? []).length > 0 && (
+        <>
+          <h3 className="subtitulo">Suspensiones y reactivaciones ({e.suspensiones.length})</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Acción</th>
+                <th>Motivo</th>
+                <th>Quién</th>
+              </tr>
+            </thead>
+            <tbody>
+              {e.suspensiones.map((x, i) => (
+                <tr key={i}>
+                  <td>
+                    {new Date(x.fecha).toLocaleString('es-CO', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </td>
+                  <td>
+                    <span className={`chip ${x.tipo === 'suspendio' ? 'danger' : 'ok'}`}>
+                      {x.tipo === 'suspendio' ? 'Suspendió' : 'Reactivó'}
+                    </span>
+                  </td>
+                  <td>{x.motivo}</td>
+                  <td>{x.por}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
 
       {cambiando && <CambiarPlanModal empresa={e} onCerrar={() => setCambiando(false)} />}

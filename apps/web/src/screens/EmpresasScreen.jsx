@@ -6,6 +6,7 @@ import PlanesPanel from '../components/empresas/PlanesPanel';
 import GastosPanel from '../components/empresas/GastosPanel';
 import AvisosPanel, { contarAvisos } from '../components/empresas/AvisosPanel';
 import { SolicitudItem } from '../components/empresas/Solicitudes';
+import SuspenderModal from '../components/empresas/SuspenderModal';
 import { pesos } from '../config/planes';
 import { estadoEmpresa, fechaLarga, usePlataforma } from '../context/PlataformaContext';
 import { useConfig } from '../context/ConfigContext';
@@ -56,16 +57,7 @@ export default function EmpresasScreen() {
     setFicha(null);
     irA('mapa');
   };
-  const suspender = (e, si) => {
-    editarEmpresa(e.id, { suspendidaManual: si });
-    registrar({
-      accion: si ? 'Suspendió la empresa' : 'Reactivó la empresa',
-      detalle: e.nombre,
-      antes: si ? 'Activa' : 'Suspendida',
-      despues: si ? 'Suspendida' : 'Activa',
-      empresa: e.id,
-    });
-  };
+  const [suspendiendo, setSuspendiendo] = useState(null); // empresa a suspender o reactivar
   const abrir = (id, pestana) => {
     setVista('empresas');
     setPestanaFicha(pestana ?? 'datos');
@@ -221,6 +213,9 @@ export default function EmpresasScreen() {
                         <td>
                           <span className={`chip ${est.clase}`}>{est.texto}</span>
                           {est.hasta && <small className="bloque">hasta el {fechaLarga(est.hasta)}</small>}
+                          {e.suspendidaManual && e.suspension?.motivo && (
+                            <small className="bloque texto-danger">{e.suspension.motivo}</small>
+                          )}
                         </td>
                         <td className="acciones-fila">
                           <button
@@ -231,12 +226,20 @@ export default function EmpresasScreen() {
                             <FiDollarSign /> Ficha
                           </button>
                           {e.suspendidaManual ? (
-                            <button className="btn peq" onClick={() => suspender(e, false)} title="Reactivar">
-                              <FiPlay />
+                            <button
+                              className="btn peq"
+                              onClick={() => setSuspendiendo(e)}
+                              title="Reactivar la empresa (pide una nota)"
+                            >
+                              <FiPlay /> Reactivar
                             </button>
                           ) : (
-                            <button className="btn peq" onClick={() => suspender(e, true)} title="Suspender">
-                              <FiPause />
+                            <button
+                              className="btn peq"
+                              onClick={() => setSuspendiendo(e)}
+                              title="Suspender a mano (pide confirmación y motivo)"
+                            >
+                              <FiPause /> Suspender
                             </button>
                           )}
                           <button
@@ -293,6 +296,7 @@ export default function EmpresasScreen() {
           onEntrar={entrar}
         />
       )}
+      {suspendiendo && <SuspenderModal empresa={suspendiendo} onCerrar={() => setSuspendiendo(null)} />}
       {editando && <EmpresaFormModal empresa={editando} onCerrar={() => setEditando(null)} onGuardar={guardar} />}
     </div>
   );
