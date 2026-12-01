@@ -28,6 +28,8 @@ export default function Sidebar() {
       (!m.soloAdministrador || esAdministrador) &&
       (!m.permisos || m.permisos.some(puede)),
   );
+  const deMiRuta = visibles.filter((m) => m.soloPlataforma);
+  const deEmpresa = visibles.filter((m) => !m.soloPlataforma);
   const abiertas = api
     .getAlertas(indicadores.limiteVelocidad)
     .filter((a) => a.estado === 'abierta' && (!PERMISO_ALERTA[a.tipo] || puede(PERMISO_ALERTA[a.tipo]))).length;
@@ -49,6 +51,26 @@ export default function Sidebar() {
       <div className="logo">
         <span className="logo-icono">◉</span> MiRuta
       </div>
+
+      {/* Lo del administrador de la aplicación: bloque aparte, arriba y en morado (no es de ninguna empresa) */}
+      {deMiRuta.length > 0 && (
+        <div className="bloque-plataforma">
+          <span className="titulo-bloque">
+            Administración MiRuta <em className="solo-tu">Solo tú</em>
+          </span>
+          {deMiRuta.map(({ id, texto, Icono }) => (
+            <button
+              key={id}
+              className={`opcion-plataforma ${pantalla === id ? 'activo' : ''}`}
+              onClick={() => irA(id)}
+              title="Solo la ve el administrador de la aplicación"
+            >
+              <Icono />
+              <span>{texto}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <label className="empresa-selector">
         <span>Empresa</span>
@@ -79,16 +101,10 @@ export default function Sidebar() {
       )}
 
       <nav>
-        {visibles.map(({ id, texto, Icono, soloPlataforma }) => (
-          <button
-            key={id}
-            className={`${pantalla === id ? 'activo' : ''} ${soloPlataforma ? 'solo-plataforma' : ''}`}
-            onClick={() => irA(id)}
-            title={soloPlataforma ? 'Solo la ve el administrador de la aplicación' : undefined}
-          >
+        {deEmpresa.map(({ id, texto, Icono }) => (
+          <button key={id} className={pantalla === id ? 'activo' : ''} onClick={() => irA(id)}>
             <Icono />
             <span>{texto}</span>
-            {soloPlataforma && <em className="solo-tu">Solo tú</em>}
             {id === 'alertas' && abiertas > 0 && <em className="contador">{abiertas}</em>}
           </button>
         ))}

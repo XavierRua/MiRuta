@@ -69,6 +69,21 @@ small {
   position: sticky;
   top: 0;
   height: 100vh;
+  /* Si el menú no cabe en la pantalla, se desplaza solo el menú (con su propia barra) */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+.sidebar > * {
+  flex-shrink: 0;
+}
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
 }
 .logo {
   font-weight: 800;
@@ -2413,30 +2428,57 @@ label.check {
   text-decoration: underline;
 }
 
-/* ---------- Opción del menú que solo ve el administrador de la aplicación (morado) ---------- */
-nav button.solo-plataforma svg {
-  color: #a78bfa;
+/* ---------- Bloque del administrador de la aplicación (morado, arriba del selector de empresa) ---------- */
+.bloque-plataforma {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(124, 58, 237, 0.14);
+  border: 1px solid rgba(167, 139, 250, 0.35);
 }
-nav button.solo-plataforma.activo {
-  background: #7c3aed;
-}
-nav button.solo-plataforma.activo svg {
-  color: #fff;
-}
-.solo-tu {
-  margin-left: auto;
-  font-style: normal;
+.titulo-bloque {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 10px;
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(167, 139, 250, 0.2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: #c4b5fd;
-  white-space: nowrap;
 }
-nav button.solo-plataforma.activo .solo-tu {
-  background: rgba(255, 255, 255, 0.2);
+.opcion-plataforma {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: #ede9fe;
+  background: rgba(124, 58, 237, 0.25);
+  cursor: pointer;
+  text-align: left;
+}
+.opcion-plataforma svg {
+  color: #c4b5fd;
+  flex-shrink: 0;
+}
+.opcion-plataforma:hover {
+  background: rgba(124, 58, 237, 0.4);
+}
+.opcion-plataforma.activo {
+  background: #7c3aed;
   color: #fff;
+}
+.opcion-plataforma.activo svg {
+  color: #fff;
+}
+.bloque-plataforma + .empresa-selector {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 14px;
 }
 
 /* ---------- Tarjetas de Empresas: activas, en revisión, suspendidas e histórico ---------- */
@@ -2575,4 +2617,16 @@ nav button.solo-plataforma.activo .solo-tu {
   display: block;
   color: var(--suave);
   margin: 2px 0 0 26px;
+}
+
+.solo-tu {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.25);
+  color: #ddd6fe;
+  text-transform: none;
+  letter-spacing: 0;
 }
