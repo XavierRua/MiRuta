@@ -4,18 +4,45 @@ import { menu } from '../navigation/menu';
 import { api } from '../services/api';
 import { useConfig } from '../context/ConfigContext';
 import { usePermisos } from '../context/PermisosContext';
-import { ROLES_WEB } from '../config/permisos';
+import { usePlataforma } from '../context/PlataformaContext';
+import { useBitacora } from '../context/BitacoraContext';
+
+// Quién recibe cada alerta: los perfiles con su permiso (el administrador las ve todas)
+export const PERMISO_ALERTA = {
+  llegada_tarde: 'web.alertas.llegadaTarde',
+  bateria_baja: 'web.alertas.bateriaBaja',
+  sin_conexion: 'web.alertas.sinConexion',
+};
 
 export default function Sidebar() {
   const { usuario, salir, empresaId, setEmpresaId, pantalla, irA, cambiarPerfilDemo } = useSesion();
   const { indicadores, logos } = useConfig();
-  const { puede } = usePermisos();
-  // Cada opción del menú puede pedir uno o varios permisos (basta con tener uno)
-  const visibles = menu.filter((m) => !m.permisos || m.permisos.some(puede));
-  const PERMISO_ALERTA = { llegada_tarde: 'web.alertas.llegadaTarde', bateria_baja: 'web.alertas.bateriaBaja' };
+  const { puede, perfiles, esPlataforma, esAdministrador } = usePermisos();
+  const { empresas } = usePlataforma();
+  const { registrar } = useBitacora();
+  const empresa = empresas.find((e) => e.id === empresaId);
+  // Cada opción del menú puede pedir uno o varios permisos (basta con tener uno); "Empresas" solo para la plataforma
+  const visibles = menu.filter(
+    (m) =>
+      (!m.soloPlataforma || esPlataforma) &&
+      (!m.soloAdministrador || esAdministrador) &&
+      (!m.permisos || m.permisos.some(puede)),
+  );
   const abiertas = api
     .getAlertas(indicadores.limiteVelocidad)
     .filter((a) => a.estado === 'abierta' && (!PERMISO_ALERTA[a.tipo] || puede(PERMISO_ALERTA[a.tipo]))).length;
+
+  // El administrador de la aplicación cambia de empresa: queda en la bitácora de esa empresa
+  const cambiarEmpresa = (id) => {
+    setEmpresaId(id);
+    registrar({
+      accion: 'Entró a la empresa',
+      detalle: `${empresas.find((e) => e.id === id)?.nombre} (administrador de la aplicación)`,
+      empresa: id,
+    });
+  };
+
+  const valorDemo = usuario.tipo === 'perfil' ? `perfil:${usuario.perfilId}` : usuario.tipo;
 
   return (
     <aside className="sidebar">
@@ -25,16 +52,20 @@ export default function Sidebar() {
 
       <label className="empresa-selector">
         <span>Empresa</span>
-        <div className="select-wrap">
-          <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)}>
-            {api.getEmpresas().map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.nombre}
-              </option>
-            ))}
-          </select>
-          <FiChevronDown />
-        </div>
+        {esPlataforma ? (
+          <div className="select-wrap">
+            <select value={empresaId} onChange={(e) => cambiarEmpresa(e.target.value)}>
+              {empresas.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.acronimo || e.nombre}
+                </option>
+              ))}
+            </select>
+            <FiChevronDown />
+          </div>
+        ) : (
+          <strong className="empresa-fija">{empresa?.nombre}</strong>
+        )}
       </label>
 
       {/* Logo de la empresa seleccionada (el mismo que ve el trabajador en la app) */}
@@ -59,15 +90,23 @@ export default function Sidebar() {
         <span>Ver como (demo)</span>
         <div className="select-wrap">
           <select
-            value={usuario.rolClave}
+            value={valorDemo}
             onChange={(e) => {
-              cambiarPerfilDemo(e.target.value);
+              const v = e.target.value;
+              if (v.startsWith('perfil:'))
+                cambiarPerfilDemo(
+                  'perfil',
+                  perfiles.find((p) => p.id === v.slice(7)),
+                );
+              else cambiarPerfilDemo(v);
               irA('mapa');
             }}
           >
-            {ROLES_WEB.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.texto}
+            <option value="plataforma">Administrador de la aplicación</option>
+            <option value="admin">Administrador de la empresa</option>
+            {perfiles.map((p) => (
+              <option key={p.id} value={`perfil:${p.id}`}>
+                Perfil: {p.nombre}
               </option>
             ))}
           </select>

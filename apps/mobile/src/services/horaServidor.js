@@ -2,12 +2,14 @@
 // Se calcula la diferencia (desfase) entre ambos y se aplica a Date.now().
 // Así, aunque el trabajador cambie la hora del teléfono, la app sigue usando la hora real.
 import { HORA_SERVIDOR } from '../config/reportes';
+import { sinSenalSimulada } from './conexion';
 
 let desfaseMs = 0;
 let ultimaSincronizacion = null;
 
 // Consulta la hora del servidor (encabezado HTTP "Date"). Devuelve true si lo logró.
 export async function sincronizarHora() {
+  if (sinSenalSimulada()) return false; // demo: Menú → Seguridad → Simular sin señal
   try {
     const t0 = Date.now();
     const r = await fetch(`${HORA_SERVIDOR.url}?t=${t0}`, { method: 'GET', cache: 'no-store' });
@@ -26,6 +28,14 @@ export async function sincronizarHora() {
 // ¿La hora del servidor es reciente? Si no, hay que sincronizar antes de permitir un envío.
 export function horaVerificada() {
   return ultimaSincronizacion != null && Date.now() - ultimaSincronizacion < HORA_SERVIDOR.resincronizarMin * 2 * 60000;
+}
+
+// ¿Se sincronizó alguna vez desde que se abrió la app? Sin señal, la hora oficial se estima con el último desfase
+// conocido. Nota: si el trabajador cambia la hora del celular mientras está sin señal, esta estimación se corre;
+// con la versión instalable (development build) se usará el reloj interno del celular (no se puede cambiar) para
+// medir el tiempo desde la última sincronización, y el servidor lo vuelve a validar al recibir el reporte.
+export function horaConocida() {
+  return ultimaSincronizacion != null;
 }
 
 // Hora actual según el servidor

@@ -8,6 +8,7 @@ import { nombrePausa, pausasEnVentana } from '../utils/pausas';
 import { textoDuracion } from '../config/formularios';
 import { useHorasExtra } from '../context/HorasExtraContext';
 import { api } from '../services/api';
+import { useReportes } from '../context/ReportesContext';
 
 const info = {
   enviado: { icono: 'checkmark-circle', color: color.verde, texto: 'Enviado' },
@@ -16,6 +17,8 @@ const info = {
   proximo: { icono: 'ellipse-outline', color: color.suave, texto: 'Próximo' },
   excluida: { icono: 'school', color: color.morado, texto: 'No aplica (capacitación)' },
   en_pausa: { icono: 'pause-circle', color: color.morado, texto: 'En pausa' },
+  // Hecho sin señal: está guardado en el celular y se envía solo cuando vuelva la señal
+  guardado: { icono: 'cloud-upload', color: color.ambar, texto: 'Guardado (sin señal)' },
 };
 
 const esActividad = (p) => p.clase === 'actividad';
@@ -36,12 +39,17 @@ export default function TarjetaReportes({
   reportes,
   ahora,
   horaVerificada,
+  horaConocida,
   desfaseMin,
   onEnviar,
   cierreHoy,
   pausaActiva,
 }) {
   const horarioHoy = api.getHorarioDia(ahora); // horario que configuró el administrador
+  const { pendientesEnvio } = useReportes();
+  // Sin señal se puede hacer el reporte si ya se conoce la hora oficial (se sincronizó al menos una vez)
+  const sinSenal = !horaVerificada;
+  const puedeHacer = horaVerificada || horaConocida;
   // Ventanas abiertas ahora (con una pausa pueden ser dos: la anterior extendida y la actual)
   const abiertas = franjasParaEnviar(franjas, reportes, config.modoDemo, ahora, !!horarioHoy);
   const siguiente = abiertas[0] ?? null;
@@ -71,11 +79,29 @@ export default function TarjetaReportes({
         Cada reporte se envía dentro de su hora: el de las 9:00, entre 9:00 y 9:59. Hora oficial: {hhmm(ahora)}
       </Text>
 
-      {!horaVerificada && (
+      {sinSenal && !horaConocida && (
         <View style={s.aviso}>
           <Ionicons name="cloud-offline" size={18} color={color.rojo} />
           <Text style={s.avisoTexto}>
             Sin conexión: no podemos verificar la hora. Conéctate para enviar tu reporte.
+          </Text>
+        </View>
+      )}
+      {sinSenal && horaConocida && (
+        <View style={[s.aviso, s.avisoSinSenal]}>
+          <Ionicons name="cloud-offline" size={18} color={color.ambar} />
+          <Text style={[s.avisoTexto, { color: color.ambar }]}>
+            Sin señal. Haz tu reporte dentro de su hora: se guarda en el celular y se envía solo cuando vuelva la señal.
+          </Text>
+        </View>
+      )}
+      {pendientesEnvio > 0 && (
+        <View style={[s.aviso, s.avisoSinSenal]}>
+          <Ionicons name="cloud-upload" size={18} color={color.ambar} />
+          <Text style={[s.avisoTexto, { color: color.ambar }]}>
+            {pendientesEnvio === 1
+              ? '1 reporte guardado esperando señal para enviarse.'
+              : `${pendientesEnvio} reportes guardados esperando señal para enviarse.`}
           </Text>
         </View>
       )}
@@ -127,13 +153,15 @@ export default function TarjetaReportes({
           return (
             <View key={f.id} style={{ gap: 6 }}>
               <Pressable
-                style={[s.boton, restan <= 10 && s.botonUrgente, !horaVerificada && s.botonOff]}
-                disabled={!horaVerificada}
+                style={[s.boton, restan <= 10 && s.botonUrgente, !puedeHacer && s.botonOff]}
+                disabled={!puedeHacer}
                 onPress={() => onEnviar(f)}
               >
                 <Ionicons name="camera" size={20} color="#fff" />
                 <View style={{ alignItems: 'center' }}>
-                  <Text style={s.botonTexto}>Enviar reporte {f.etiqueta}</Text>
+                  <Text style={s.botonTexto}>
+                    {sinSenal ? 'Hacer reporte' : 'Enviar reporte'} {f.etiqueta}
+                  </Text>
                   <Text style={s.botonSub}>Cierra en {restan} min</Text>
                 </View>
               </Pressable>
@@ -169,16 +197,18 @@ export default function TarjetaReportes({
       {conEstado.length > 0 && (
         <View style={s.lista}>
           {conEstado.map((f) => {
-            const i = info[f.estado];
+            const i = info[f.estado === 'enviado' && f.reporte?.pendienteEnvio ? 'guardado' : f.estado];
             // Texto de la ventana: "En pausa – Almuerzo", "Extendida hasta 9:15" o el estado normal
             const texto =
               f.estado === 'en_pausa'
                 ? `En pausa – ${f.enPausa.texto}`
                 : f.estado === 'disponible' && f.extensionMin
                   ? `Extendida hasta ${hhmm(cierreDe(f))}`
-                  : f.estado === 'enviado' && f.reporte?.extensionMin
-                    ? `Enviado (+${f.reporte.extensionMin} min)`
-                    : i.texto;
+                  : f.estado === 'enviado' && f.reporte?.pendienteEnvio
+                    ? i.texto
+                    : f.estado === 'enviado' && f.reporte?.extensionMin
+                      ? `Enviado (+${f.reporte.extensionMin} min)`
+                      : i.texto;
             return (
               <View key={f.id} style={s.fila}>
                 <Ionicons name={i.icono} size={18} color={i.color} />
@@ -207,6 +237,7 @@ const s = StyleSheet.create({
   sub: { color: color.suave, fontSize: 13, marginTop: -4, lineHeight: 18 },
   aviso: { flexDirection: 'row', gap: 8, backgroundColor: color.rojoSuave, borderRadius: 10, padding: 10 },
   avisoTexto: { flex: 1, color: color.rojo, fontSize: 13, lineHeight: 18 },
+  avisoSinSenal: { backgroundColor: color.ambarSuave },
   boton: {
     flexDirection: 'row',
     alignItems: 'center',

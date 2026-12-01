@@ -13,10 +13,16 @@ import {
   FiNavigation2,
   FiActivity,
   FiCheckSquare,
+  FiBriefcase,
+  FiShield,
+  FiBookOpen,
+  FiHome,
 } from 'react-icons/fi';
 
 // Opciones del menú lateral
 export const menu = [
+  // Solo el administrador de la aplicación: empresas, planes y pagos
+  { id: 'empresas', texto: 'Empresas y planes', Icono: FiBriefcase, soloPlataforma: true },
   { id: 'mapa', texto: 'Mapa en vivo', Icono: FiMap },
   { id: 'trabajadores', texto: 'Trabajadores', Icono: FiUsers },
   { id: 'vehiculos', texto: 'Vehículos', Icono: FiTruck },
@@ -48,11 +54,15 @@ export const menu = [
   },
   { id: 'alertas', texto: 'Alertas', Icono: FiBell },
   { id: 'horarios', texto: 'Horarios', Icono: FiCalendar },
+  { id: 'perfiles', texto: 'Perfiles y permisos', Icono: FiShield, permisos: ['web.perfiles.gestionar'] },
+  { id: 'bitacora', texto: 'Bitácora', Icono: FiBookOpen, permisos: ['web.bitacora.ver'] },
+  // Administrador de la empresa: datos, documentos, administrador y plan de su cuenta
+  { id: 'miEmpresa', texto: 'Mi empresa', Icono: FiHome, soloAdministrador: true },
   {
     id: 'configuracion',
     texto: 'Configuración',
     Icono: FiSettings,
     // Se ve si el perfil puede configurar al menos una parte
-    permisos: ['web.configuracion.general', 'web.formularios.configurar', 'web.pausas.configurar', 'web.empresa.logo'],
+    permisos: ['web.configuracion.general', 'web.formularios.configurar', 'web.pausas.configurar'],
   },
 ];

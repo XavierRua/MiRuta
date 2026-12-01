@@ -103,7 +103,7 @@ export default function NuevoReporteScreen({ route, navigation }) {
 
   const enviar = () =>
     conEspera('Enviando reporte…', async () => {
-      await enviarReporte({
+      const r = await enviarReporte({
         franjaId: franja.id,
         franja: franja.etiqueta,
         franjaInicio: franja.inicio.toISOString(),
@@ -115,9 +115,14 @@ export default function NuevoReporteScreen({ route, navigation }) {
         selfie,
         ubicacion,
       });
-      Alert.alert('Reporte enviado', `Tu reporte de ${franja.etiqueta} quedó registrado.`, [
-        { text: 'Listo', onPress: () => navigation.goBack() },
-      ]);
+      // Sin señal: queda guardado en el celular y se envía solo cuando vuelva la señal
+      Alert.alert(
+        r?.pendienteEnvio ? 'Reporte guardado' : 'Reporte enviado',
+        r?.pendienteEnvio
+          ? `No hay señal. Tu reporte de ${franja.etiqueta} quedó guardado con la hora en que lo hiciste y se enviará solo cuando vuelva la señal.`
+          : `Tu reporte de ${franja.etiqueta} quedó registrado.`,
+        [{ text: 'Listo', onPress: () => navigation.goBack() }],
+      );
     });
 
   return (

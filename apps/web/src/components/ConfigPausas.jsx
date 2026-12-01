@@ -15,7 +15,8 @@ import {
   IoWater,
 } from 'react-icons/io5';
 import { FORMULARIOS_DEFECTO, ICONOS_PAUSA, minutosDePausa, textoDuracion } from '../config/formularios';
-import { PERMISOS_WEB, ROLES_WEB, ROLES_CONFIGURABLES } from '../config/permisos';
+import { PERMISOS_WEB } from '../config/permisos';
+import { useBitacora } from '../context/BitacoraContext';
 import { useNovedades } from '../context/NovedadesContext';
 import { usePermisos } from '../context/PermisosContext';
 
@@ -46,7 +47,8 @@ const nuevoId = () => `act-${Date.now().toString(36)}`;
 //   fecha en "Actividades autorizadas" (permiso web.actividades.autorizar).
 export default function ConfigPausas() {
   const { formularios, guardarParte } = useNovedades();
-  const { esAdministrador, tiene, cambiarPermiso } = usePermisos();
+  const { esAdministrador, tiene, cambiarPermiso, perfiles } = usePermisos();
+  const { registrar } = useBitacora();
   const [descansos, setDescansos] = useState(formularios.descansos);
   const [tipos, setTipos] = useState(formularios.tiposActividad);
   const [cadaMin, setCadaMin] = useState(formularios.pausaActivaCadaMin);
@@ -233,6 +235,12 @@ export default function ConfigPausas() {
             className="btn primario"
             disabled={errores.length > 0}
             onClick={() => {
+              registrar({
+                accion: 'Cambió los tiempos de las pausas',
+                detalle: descansos
+                  .map((d) => `${d.texto} ${d.duracion} ${d.unidad}${d.bolsaMin ? ` (bolsa ${d.bolsaMin} min)` : ''}`)
+                  .join(' · '),
+              });
               guardarParte({
                 descansos,
                 tiposActividad: tipos,
@@ -261,7 +269,10 @@ export default function ConfigPausas() {
       {esAdministrador && (
         <section className="panel">
           <h2>¿Quién más puede hacerlo?</h2>
-          <p className="nota">El administrador siempre puede. Son dos permisos independientes.</p>
+          <p className="nota">
+            El administrador siempre puede. Son dos permisos independientes; aquí se encienden por perfil (también desde
+            Perfiles y permisos).
+          </p>
           <div className="tabla-permisos">
             <div className="fila-permiso encabezado">
               <span>Perfil</span>
@@ -269,15 +280,15 @@ export default function ConfigPausas() {
                 <span key={k}>{PERMISOS_WEB[k].texto}</span>
               ))}
             </div>
-            {ROLES_CONFIGURABLES.map((r) => (
-              <div key={r} className="fila-permiso">
-                <span>{ROLES_WEB.find((x) => x.id === r).texto}</span>
+            {perfiles.map((p) => (
+              <div key={p.id} className="fila-permiso">
+                <span>{p.nombre}</span>
                 {['web.pausas.configurar', 'web.actividades.autorizar'].map((k) => (
                   <label key={k} className="interruptor">
                     <input
                       type="checkbox"
-                      checked={tiene(r, k)}
-                      onChange={(e) => cambiarPermiso(r, k, e.target.checked)}
+                      checked={tiene(p.id, k)}
+                      onChange={(e) => cambiarPermiso(p.id, k, e.target.checked)}
                     />
                     <span />
                   </label>

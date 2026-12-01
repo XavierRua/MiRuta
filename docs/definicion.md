@@ -173,10 +173,97 @@
 - **Librería**: `expo-battery` (gratis, funciona en Expo Go).
 - **Servidor**: migración 0017.
 
-## Perfiles y permisos (etapa siguiente)
+## Cimientos (decisiones del 26 de noviembre de 2026)
 
-- **Administrador de la aplicación** (dueño de MiRuta): crea y administra las empresas, sus planes y el catálogo general de permisos.
-- **Administrador de la empresa**: crea los perfiles que necesite (no solo los fijos) y les enciende los permisos. Los perfiles actuales (Supervisor / Jefe de servicio técnico, SST, Trabajador) quedan como **plantillas** para no empezar de cero.
-- **Las alertas también son permisos**: cada alerta llega a los perfiles que tengan su permiso.
-- Cambio técnico previsto: pasar de perfiles fijos (`rol_usuario`) a una tabla de perfiles por empresa con sus permisos.
-- El catálogo completo de permisos se mantiene en `config/permisos.js` (app y web) y en la tabla `permisos_catalogo`.
+Antes de conectar Supabase se dejan definidas cuatro cosas que serían caras de cambiar con datos reales.
+
+### 1. Perfiles por empresa
+- **Administrador de la aplicación** (dueño de MiRuta): crea las empresas y su administrador, maneja planes y pagos, y **tiene acceso a los datos de las empresas** para soporte. Cada vez que entra a una empresa queda en la bitácora. En el contrato con cada empresa figura como **encargado del tratamiento** de los datos (Ley 1581; lo revisa el abogado).
+- **Administrador de la empresa**: siempre existe (no es una plantilla). Crea los perfiles que necesite, les elige permisos del catálogo y asigna a cada persona su perfil.
+- **Cada persona tiene un solo perfil.** Un perfil puede tener permisos de la app y de la web a la vez (por ejemplo, un SG-SST que trabaja en campo y revisa novedades en la web).
+- **Plantillas iniciales**: **SG-SST** y **Trabajador**. La empresa las copia, cambia o borra, y crea las suyas (por ejemplo "Técnico con moto", "Auxiliar sin vehículo", "Coordinador de obra").
+- El perfil decide qué ve y qué hace cada persona: en el celular (permisos de la app) y en la web (permisos de la web). Las alertas también son permisos ("Recibir la alerta de…").
+
+### 2. Sin señal
+- El celular guarda todo en una **fila de envío** (puntos GPS, ingresos, batería, pausas, formularios, incidentes, geocercas y reportes) y lo envía en orden cuando vuelve la señal. Cada registro lleva un **código único**: si llega dos veces, el servidor no lo duplica. Reintenta solo.
+- **El reporte de actividad se puede hacer sin señal, dentro de su hora** (opción B). Queda con la hora en que se hizo (hora del servidor calculada en el celular) y se envía después; en la web se marca **"Reportó (sin conexión)"**. Las ventanas, los recordatorios y las pausas funcionan igual sin señal; estar sin señal no da más tiempo.
+- En la web, las horas que cerraron después del último contacto del celular quedan **"Pendiente – sin conexión"** (no cuentan todavía en la eficiencia). Cuando llegan los datos pasan a "Reportó (sin conexión)" o "No reportó".
+- **Plazo para esperar los datos**: lo configura cada empresa (el mismo día —por defecto—, 24, 48 o 72 horas). Vencido el plazo, las pendientes quedan "No reportó"; lo que llegue después se guarda como **"Llegó fuera de plazo"** y un perfil con permiso decide si lo acepta.
+- **Alerta "sin conexión"**: si dentro del horario el celular pasa más de 60 min (configurable) sin enviar nada. La reciben los perfiles con ese permiso.
+- Límite conocido: en Expo Go la hora se protege con la diferencia frente al servidor; con el *development build* se usará el reloj interno del sistema (no se puede cambiar) para que mover la hora del teléfono no afecte.
+
+### 3. Bitácora (registro de cambios)
+- Todo cambio importante en la web queda con **quién, cuándo, qué cambió y cómo estaba antes**: horarios, configuración, perfiles y permisos, visitas, actividades autorizadas, GPS apagados, horas excluidas, empresas, planes y cada entrada del administrador de la aplicación a una empresa.
+- **Nadie la puede borrar ni editar.** La ven el administrador de la empresa, el administrador de la aplicación y los perfiles con el permiso `web.bitacora.ver`.
+- Se guarda **5 años** (por confirmar con el abogado).
+
+### 4. Empresas y planes
+- **Solo el administrador de la aplicación crea empresas** (el autorregistro con prueba gratis queda para después).
+- **Todos los planes tienen todas las funciones; solo cambia el número de trabajadores activos.** Al llegar al límite no se pueden activar más trabajadores hasta subir de plan.
+- **Cobro manual** al principio: el administrador de la aplicación marca "pagado hasta". Más adelante, pasarela colombiana (Wompi, Mercado Pago).
+- **Si no paga**: aviso antes del vencimiento, **5 días de gracia** y luego **suspensión**: la web queda solo para consultar y descargar, la app deja de registrar y **los datos no se borran**.
+
+### Orden de trabajo
+1. Cimientos (este punto).
+2. Conectar Supabase.
+3. GPS en segundo plano (*development build*).
+4. Piloto con 3 a 5 trabajadores reales.
+5. Revisión del abogado antes de vender.
+
+## Empresas, planes y clientes (decisiones del 1 de diciembre de 2026)
+
+Revisión de la pestaña **Empresas y planes** de la web. Todo esto lo maneja **solo el administrador de la aplicación**, salvo donde se dice otra cosa.
+
+### 1. Registro del cliente
+- **Tipo de cliente**: persona jurídica (empresa) o persona natural. Según el tipo se pide **NIT con dígito de verificación** (la web lo calcula y avisa si no coincide) o **cédula**.
+- Datos: nombre o razón social, **nombre corto** (acrónimo, campo aparte), NIT o cédula, **logo**, dirección con departamento y municipio y **ubicación en el mapa**, **representante legal** (nombre y cédula; en persona natural es el mismo cliente), **correo de facturación**, **teléfono principal** y **dos contactos adicionales con nombre, cargo y teléfono**.
+- **Por ahora solo el administrador de la aplicación crea y edita** los datos de la empresa (también el logo: sale de Configuración). Cada cambio queda en la bitácora.
+
+### 2. Documentos del cliente
+- Predefinidos según el tipo: **empresa** → contrato, RUT, cámara de comercio y cédula del representante legal; **persona natural** → contrato, RUT y cédula. Además, **otros documentos con nombre libre**.
+- Cada documento guarda **versiones**: fecha en que se subió y quién lo subió. Al actualizarlo, la versión anterior queda en el historial. Fecha de vencimiento opcional (p. ej., cámara de comercio) con aviso.
+- **El administrador de la empresa también sube y actualiza** sus documentos (pantalla **Mi empresa**). Cada vez llega una notificación al administrador de la aplicación y queda en la bitácora. **Solo el administrador de la aplicación borra** documentos o versiones.
+- Son datos personales: los ven solo el administrador de la aplicación y el de esa empresa.
+
+### 3. Administrador responsable de la empresa
+- Se registran nombre, cédula, cargo, teléfono y correo de quien maneja la plataforma como administrador de la empresa.
+- **El cambio de administrador no se aplica directo**: se crea una **solicitud** (la hace el administrador actual, o el de la aplicación a nombre del cliente si el administrador ya no está) con los datos del nuevo, el motivo y un **soporte obligatorio**: **carta firmada por el representante legal** o **correo**. El correo solo vale si viene **del correo registrado del representante legal o de la empresa**; si viene de otro, se pide la carta. El soporte se adjunta (PDF o captura).
+- El administrador de la aplicación **aprueba o rechaza** (con motivo). Al aprobar, el anterior **pierde el acceso en ese momento** y el nuevo recibe su invitación.
+- Queda registrado quién lo pidió, cuándo, quién aprobó o rechazó, quién era el anterior y quién es el nuevo. Se guarda **5 años** (bitácora).
+
+### 4. Planes de suscripción
+- Los planes se **crean y editan** desde la web: nombre, número de trabajadores (**solo pares**), valor mensual y, opcional, valor anual con descuento. Se pueden desactivar.
+- Precios iniciales (COP, IVA aparte; se ajustan con los gastos reales del piloto):
+
+| Plan | Trabajadores | Mensual | Por trabajador | Anual (paga 10 meses) |
+|---|---|---|---|---|
+| Inicio | 2 | $49.900 | $24.950 | $499.000 |
+| Básico | 4 | $89.900 | $22.475 | $899.000 |
+| Pyme 6 | 6 | $124.900 | $20.817 | $1.249.000 |
+| Pyme 10 | 10 | $189.900 | $18.990 | $1.899.000 |
+| Crecimiento 16 | 16 | $279.900 | $17.494 | $2.799.000 |
+| Crecimiento 20 | 20 | $329.900 | $16.495 | $3.299.000 |
+| Empresa 30 | 30 | $449.900 | $14.997 | $4.499.000 |
+| Empresa 50 | 50 | $690.000 | $13.800 | $6.900.000 |
+| Corporativo 100 | 100 | $1.190.000 | $11.900 | $11.900.000 |
+| Más de 100 | — | Cotización | — | — |
+
+- Al cambiar el precio de un plan, **los clientes actuales conservan su precio hasta que renuevan**. El cambio queda en la bitácora.
+- **Subir de plan**:
+  - **Mensual**: los trabajadores adicionales se usan **de inmediato** y el valor nuevo se cobra **desde el siguiente mes**.
+  - **Anual**: se paga **la diferencia** entre los dos anuales por los meses que faltan, **en un solo pago**; el plan nuevo se activa **cuando se registra ese pago**. Al renovar se paga el anual del plan nuevo.
+- **Bajar de plan**: se aplica en la siguiente renovación.
+
+### 5. Prueba gratis y días adicionales
+- Se configuran **al crear la empresa** (sugeridos: **15 días de prueba** y **5 días adicionales** después de vencer el pago) y se pueden cambiar después (p. ej., extender una prueba como gancho comercial). Cada cambio queda en la bitácora.
+- **Avisos** al cliente y al administrador de la aplicación: **3 días antes**, **el último día** y **al suspender**, tanto de la prueba como de los días adicionales. Además se mantiene el aviso de pago **7 días antes** del vencimiento.
+- Al terminar sin pago: suspensión (la web solo consulta, la app no registra, los datos no se borran).
+
+### 6. Gastos de la plataforma
+- Registro de gastos (solo el administrador de la aplicación): concepto, proveedor, valor, moneda (dólares o pesos; en dólares se registra la TRM del día), frecuencia (mensual, anual o única), fecha y nota. Los anuales se reparten por mes.
+- **Resumen mensual**: ingresos (pagos registrados), gastos, lo que queda y costo por trabajador activo, con gráfica y descarga en Excel.
+
+### 7. Control de pruebas repetidas
+- **Una sola prueba por NIT o cédula, para siempre** (el historial se conserva aunque la empresa se desactive).
+- Al crear una empresa, la web busca **coincidencias** con empresas anteriores: NIT o cédula, cédula del administrador o del representante, teléfonos, correos, dirección y, después, cédulas y celulares de los trabajadores. Si hay, avisa: "Posible prueba repetida".
+- Cuando exista el registro propio: la prueba la aprueba el administrador de la aplicación, prueba con límite de trabajadores y, más adelante, verificación del teléfono por código.

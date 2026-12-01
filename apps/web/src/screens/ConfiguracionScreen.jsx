@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { FiCheck, FiRotateCcw } from 'react-icons/fi';
-import { INDICADORES_DEFECTO } from '../config/indicadores';
+import { INDICADORES_DEFECTO, PLAZOS_SIN_CONEXION } from '../config/indicadores';
 import { useConfig } from '../context/ConfigContext';
 import ConfigFormularios from '../components/ConfigFormularios';
 import ConfigPausas from '../components/ConfigPausas';
-import ConfigLogo from '../components/ConfigLogo';
 import { usePermisos } from '../context/PermisosContext';
+import { useBitacora } from '../context/BitacoraContext';
 
 // El administrador ajusta el límite de velocidad y los rangos de color de la eficiencia
 export default function ConfiguracionScreen() {
@@ -30,9 +30,32 @@ export default function ConfiguracionScreen() {
     !(form.toleranciaLlegadaMin >= 0 && form.toleranciaLlegadaMin <= 60) &&
       'La tolerancia de llegada debe estar entre 0 y 60 minutos.',
     !(form.bateriaBajaPct >= 5 && form.bateriaBajaPct <= 50) && 'El nivel de batería baja debe estar entre 5 y 50 %.',
+    !(form.alertaSinConexionMin >= 15 && form.alertaSinConexionMin <= 240) &&
+      'La alerta de sin conexión debe estar entre 15 y 240 minutos.',
   ].filter(Boolean);
 
+  // Cada valor que cambió queda en la bitácora con su valor anterior y el nuevo
+  const { registrar } = useBitacora();
+  const NOMBRES = {
+    limiteVelocidad: ['Límite de velocidad', 'km/h'],
+    eficienciaVerde: ['Eficiencia: verde desde', '%'],
+    eficienciaNaranja: ['Eficiencia: naranja desde', '%'],
+    toleranciaSalidaMin: ['Tolerancia de salida de geocerca', 'min'],
+    toleranciaLlegadaMin: ['Tolerancia de llegada', 'min'],
+    bateriaBajaPct: ['Aviso de batería baja', '%'],
+    alertaSinConexionMin: ['Alerta de celular sin conexión', 'min'],
+    plazoSinConexion: ['Plazo para datos sin conexión', ''],
+  };
   const guardar = () => {
+    Object.entries(NOMBRES).forEach(([k, [nombre, unidad]]) => {
+      if (form[k] !== indicadores[k])
+        registrar({
+          accion: 'Cambió la configuración',
+          detalle: nombre,
+          antes: `${indicadores[k]} ${unidad}`.trim(),
+          despues: `${form[k]} ${unidad}`.trim(),
+        });
+    });
     guardarIndicadores(form);
     setGuardado(true);
   };
@@ -40,7 +63,6 @@ export default function ConfiguracionScreen() {
   return (
     <div className="pagina config">
       {/* Cada parte de la configuración es un permiso aparte */}
-      {puede('web.empresa.logo') && <ConfigLogo />}
 
       {puede('web.configuracion.general') && (
         <>
@@ -134,7 +156,7 @@ export default function ConfiguracionScreen() {
           </section>
 
           <section className="panel">
-            <h2>Ingresos a la app y batería</h2>
+            <h2>Ingresos a la app, batería y conexión</h2>
             <label className="campo-config">
               <span>Tolerancia de llegada</span>
               <div className="con-unidad">
@@ -162,6 +184,45 @@ export default function ConfiguracionScreen() {
                 Durante el horario, si la batería baja de este nivel y el celular no está cargando, se le avisa al
                 trabajador una vez al día y queda registrado (con alerta). La batería también queda en cada ingreso, en
                 cada reporte y al iniciar la jornada.
+              </small>
+            </label>
+            <label className="campo-config">
+              <span>Alerta de celular sin conexión</span>
+              <div className="con-unidad">
+                <input
+                  type="number"
+                  min={15}
+                  max={240}
+                  step={15}
+                  value={form.alertaSinConexionMin}
+                  onChange={num('alertaSinConexionMin')}
+                />
+                <em>min</em>
+              </div>
+              <small>
+                Dentro del horario, si el celular pasa este tiempo sin enviar nada (sin señal, apagado o sin datos), se
+                crea una alerta para los perfiles con ese permiso.
+              </small>
+            </label>
+            <label className="campo-config">
+              <span>Plazo para recibir los datos sin conexión</span>
+              <select
+                value={form.plazoSinConexion}
+                onChange={(e) => {
+                  setForm({ ...form, plazoSinConexion: e.target.value });
+                  setGuardado(false);
+                }}
+              >
+                {PLAZOS_SIN_CONEXION.map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <small>
+                Sin señal, el trabajador puede hacer su reporte dentro de su hora y se envía después. Mientras no llegan
+                los datos, esas horas quedan "Pendiente – sin conexión". Si se vence este plazo, quedan "No reportó", y
+                lo que llegue después se marca "Llegó fuera de plazo" para que un perfil autorizado lo acepte o no.
               </small>
             </label>
           </section>

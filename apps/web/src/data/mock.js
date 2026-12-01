@@ -3,6 +3,33 @@ export const empresas = [
   { id: 'e1', nombre: 'Distribuciones Andina S.A.S.' },
   { id: 'e2', nombre: 'Mensajería Rápida Medellín' },
 ];
+// Personas que usan solo la web (sin la app): coordinadores, SG-SST, jefes. Con Supabase: perfiles (0018)
+export const usuariosWeb = [
+  {
+    id: 'u1',
+    empresaId: 'e1',
+    nombres: 'Laura',
+    apellidos: 'Gómez',
+    cargo: 'Coordinadora SG-SST',
+    perfilInicial: 'sgsst',
+  },
+  {
+    id: 'u2',
+    empresaId: 'e1',
+    nombres: 'Jorge',
+    apellidos: 'Pérez',
+    cargo: 'Jefe de servicio técnico',
+    perfilInicial: 'jefe',
+  },
+  {
+    id: 'u3',
+    empresaId: 'e2',
+    nombres: 'Diana',
+    apellidos: 'Ruiz',
+    cargo: 'Responsable SG-SST',
+    perfilInicial: 'sgsst',
+  },
+];
 export const trabajadores = [
   {
     id: 't1',
@@ -396,6 +423,15 @@ export const eventosGeocerca = [
 ];
 export const alertas = [
   {
+    id: 33,
+    tipo: 'sin_conexion',
+    trabajador: 'Juliana Ospina',
+    mensaje:
+      'Su celular no envía datos desde las 9:40 (más de 60 min dentro del horario). Puede estar sin señal, apagado o sin datos.',
+    hora: '10:40',
+    estado: 'abierta',
+  },
+  {
     id: 31,
     tipo: 'llegada_tarde',
     trabajador: 'Diego Muñoz',
@@ -620,11 +656,23 @@ function generarReportes() {
           const almuerzo = h === 12 && fin === 17;
           // 8:00–9:00: algunos días con desayuno de 8:00 a 8:15 → ventana extendida hasta 9:15
           const desayuno = h === 8 && semilla % 3 === 0;
+          // Sin conexión: hoy, un trabajador no ha enviado nada desde las 9:40 → sus horas quedan pendientes;
+          // días anteriores: algunos reportes hechos sin señal (llegaron después) y alguno fuera de plazo
+          const pendienteHoy = d === 0 && ti === 2 && cierre > new Date(new Date(fecha).setHours(9, 40));
+          const sinConexion = !almuerzo && d > 0 && (semilla * 7) % 23 === 0;
+          const fueraDePlazo = !almuerzo && d >= 2 && (semilla * 11) % 61 === 0;
           const estado = almuerzo
             ? 'en_pausa'
-            : (semilla * 37 + h * 11 + d * 5) % 100 < tasaFalla
-              ? 'no_reporto'
-              : 'a_tiempo';
+            : pendienteHoy
+              ? 'pendiente'
+              : fueraDePlazo
+                ? 'fuera_de_plazo'
+                : sinConexion
+                  ? 'sin_conexion'
+                  : (semilla * 37 + h * 11 + d * 5) % 100 < tasaFalla
+                    ? 'no_reporto'
+                    : 'a_tiempo';
+          const reporto = ['a_tiempo', 'sin_conexion', 'fuera_de_plazo'].includes(estado);
           if (desayuno && new Date(cierre.getTime() + 15 * 60000) > ahora) break;
           const enviadoEn = desayuno
             ? new Date(cierre.getTime() + (3 + (semilla % 11)) * 60000) // dentro de la extensión (hasta 9:15)
@@ -637,16 +685,25 @@ function generarReportes() {
             estado,
             pausa: almuerzo ? 'Almuerzo' : null,
             // Batería al enviar el reporte (respaldo ante "se me descargó el celular")
-            bateria: estado === 'a_tiempo' ? Math.max(9, 97 - (h - 7) * 7 - (semilla % 9)) : null,
+            bateria: reporto ? Math.max(9, 97 - (h - 7) * 7 - (semilla % 9)) : null,
             extension: desayuno ? 'Extendido +15 min por desayuno' : null,
-            enviadoEn: estado === 'a_tiempo' ? enviadoEn : null,
-            descripcion: estado === 'a_tiempo' ? tareasEjemplo[semilla % tareasEjemplo.length] : null,
+            enviadoEn: reporto ? enviadoEn : null,
+            // Cuándo llegó al servidor (sin conexión: horas o días después de hacerlo)
+            recibidoEn:
+              estado === 'sin_conexion'
+                ? new Date(enviadoEn.getTime() + (90 + (semilla % 120)) * 60000)
+                : estado === 'fuera_de_plazo'
+                  ? new Date(enviadoEn.getTime() + 2 * 86400000 + (semilla % 300) * 60000)
+                  : reporto
+                    ? enviadoEn
+                    : null,
+            descripcion: reporto ? tareasEjemplo[semilla % tareasEjemplo.length] : null,
             lugar: lugaresEjemplo[semilla % lugaresEjemplo.length],
             lat: t.lat + ((semilla % 9) - 4) * 0.001,
             lng: t.lng + ((semilla % 7) - 3) * 0.001,
             precisionM: 5 + (semilla % 15),
-            fotos: estado !== 'a_tiempo' ? 0 : 1 + (semilla % 3),
-            pesoKB: estado !== 'a_tiempo' ? 0 : 35 + (1 + (semilla % 3)) * (110 + (semilla % 60)),
+            fotos: !reporto ? 0 : 1 + (semilla % 3),
+            pesoKB: !reporto ? 0 : 35 + (1 + (semilla % 3)) * (110 + (semilla % 60)),
           });
         }
       }

@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { FiBell, FiMenu, FiTrash2, FiUpload } from 'react-icons/fi';
 import { useConfig } from '../context/ConfigContext';
 import { useSesion } from '../context/SesionContext';
-import { api } from '../services/api';
+import { usePlataforma } from '../context/PlataformaContext';
+import { useBitacora } from '../context/BitacoraContext';
 
 const TIPOS = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 const MAX_KB = 1024;
@@ -13,7 +14,9 @@ export default function ConfigLogo() {
   const { empresaId } = useSesion();
   const { logos, guardarLogo } = useConfig();
   const logo = logos[empresaId];
-  const empresa = api.getEmpresas().find((e) => e.id === empresaId);
+  const { empresas } = usePlataforma();
+  const { registrar } = useBitacora();
+  const empresa = empresas.find((e) => e.id === empresaId);
   const [error, setError] = useState(null);
   const input = useRef(null);
 
@@ -27,6 +30,10 @@ export default function ConfigLogo() {
     lector.onload = () => {
       setError(null);
       guardarLogo(empresaId, lector.result);
+      registrar({
+        accion: logo ? 'Cambió el logo de la empresa' : 'Subió el logo de la empresa',
+        detalle: archivo.name,
+      });
     };
     lector.readAsDataURL(archivo);
   };
@@ -67,7 +74,13 @@ export default function ConfigLogo() {
             <FiUpload /> {logo ? 'Cambiar logo' : 'Subir logo'}
           </button>
           {logo && (
-            <button className="btn" onClick={() => guardarLogo(empresaId, null)}>
+            <button
+              className="btn"
+              onClick={() => {
+                guardarLogo(empresaId, null);
+                registrar({ accion: 'Quitó el logo de la empresa', detalle: 'Se usa el de MiRuta' });
+              }}
+            >
               <FiTrash2 /> Quitar logo (usar el de MiRuta)
             </button>
           )}

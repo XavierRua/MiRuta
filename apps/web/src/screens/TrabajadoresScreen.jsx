@@ -6,12 +6,28 @@ import FotoInput from '../components/FotoInput';
 import Modal from '../components/Modal';
 import { estadoInfo } from '../constants/estados';
 import { useEmpresa } from '../hooks/useEmpresa';
+import { usePlataforma } from '../context/PlataformaContext';
 export default function TrabajadoresScreen() {
   const [nuevo, setNuevo] = useState(false);
   const [celularDe, setCelularDe] = useState(null);
-  const { trabajadores: lista, vehiculos } = useEmpresa();
+  const { trabajadores: lista, vehiculos, empresaId } = useEmpresa();
+  const { empresas } = usePlataforma();
+  // Trabajador activo = tiene un celular vinculado. El plan solo limita cuántos puede haber.
+  const plan = empresas.find((e) => e.id === empresaId)?.planTrabajadores ?? 0;
+  const activos = lista.filter((t) => t.celular).length;
+  const sinCupo = plan > 0 && activos >= plan;
   return (
     <div className="pagina">
+      <div className={`cupo-plan ${sinCupo ? 'lleno' : ''}`}>
+        <FiSmartphone />
+        <span>
+          <strong>
+            {activos} de {plan}
+          </strong>{' '}
+          trabajadores activos en el plan
+          {sinCupo && ' · plan completo: no se pueden activar más celulares'}
+        </span>
+      </div>
       <div className="barra">
         <input className="buscar" placeholder="Buscar por nombre, cédula o placa…" />
         <select>
@@ -96,7 +112,7 @@ export default function TrabajadoresScreen() {
         </table>
       </section>
 
-      {celularDe && <CelularModal trabajador={celularDe} onCerrar={() => setCelularDe(null)} />}
+      {celularDe && <CelularModal trabajador={celularDe} sinCupo={sinCupo} onCerrar={() => setCelularDe(null)} />}
 
       {nuevo && (
         <Modal

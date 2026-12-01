@@ -28,6 +28,7 @@ import { cierreDe, dentroDeLaFranja, estadoFranja, franjasDelDia } from '../util
 import { aplicarPausas, textoExtension } from '../utils/pausas';
 import { partesColombia } from '../utils/horaColombia';
 import { ahoraServidor, horaVerificada, sincronizarHora } from './horaServidor';
+import { ErrorSinSenal } from './cola';
 
 // Error con un "tipo" para que la pantalla sepa qué mostrar
 export class ErrorIngreso extends Error {
@@ -38,6 +39,16 @@ export class ErrorIngreso extends Error {
 }
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Hasta cuándo puede llegar un reporte hecho sin señal (configurable por empresa: mismo día, 24, 48 o 72 horas)
+export function limiteSinConexion(hechoEn, plazo = 'mismo_dia') {
+  if (plazo === 'mismo_dia') {
+    const fin = new Date(hechoEn);
+    fin.setHours(23, 59, 59, 999);
+    return fin;
+  }
+  return new Date(hechoEn.getTime() + Number(plazo) * 3600000);
+}
 
 export const api = {
   getPerfil: () => ({ yo, vehiculo, horario }),
@@ -193,35 +204,58 @@ export const api = {
   // En la demo se hace la misma validación con la hora del servidor obtenida por internet.
   // pausas = pausas y actividades autorizadas del día. Con Supabase el servidor usa SUS registros (tabla pausas):
   // la ventana se extiende por los minutos de pausa que cayeron dentro de ella (0016).
-  enviarReporte: async (reporte, pausas = []) => {
-    if (!(await sincronizarHora()) && !horaVerificada()) {
-      throw new Error('Sin conexión: no podemos verificar la hora oficial. Conéctate e intenta de nuevo.');
-    }
-    const recibidoEn = ahoraServidor();
+  validarReporte: (reporte, pausas, momento) => {
     // No se confía en la franja que manda el celular: se vuelve a armar con el horario del administrador.
-    // Una franja normal tiene que pertenecer al horario de hoy; una extra, a una sesión de horas extras.
+    // Una franja normal tiene que pertenecer al horario de ese día; una extra, a una sesión de horas extras.
     const franja = reporte.franjaId.startsWith('extra-')
       ? { inicio: new Date(reporte.franjaInicio), fin: new Date(reporte.franjaFin) }
-      : franjasDelDia(recibidoEn, api.getHorarioDia(recibidoEn)).find((f) => f.id === reporte.franjaId);
-    if (!franja && !(reporte.demo && !api.getHorarioDia(recibidoEn))) {
+      : franjasDelDia(momento, api.getHorarioDia(momento)).find((f) => f.id === reporte.franjaId);
+    if (!franja && !(reporte.demo && !api.getHorarioDia(momento))) {
       throw new Error('Tu jornada ya terminó: no se pueden enviar más reportes hoy.');
     }
-    if (pausas.some((p) => !p.fin)) {
+    if (pausas.some((p) => !p.fin && new Date(p.inicio) <= momento)) {
       throw new Error('Estás en pausa. Podrás enviar el reporte cuando termine.');
     }
-    const conPausas = franja ? aplicarPausas([franja], pausas, recibidoEn, cierreDe)[0] : null;
+    const conPausas = franja ? aplicarPausas([franja], pausas, momento, cierreDe)[0] : null;
     if (conPausas?.enPausa) {
       throw new Error(`Toda esta hora estuviste en ${conPausas.enPausa.texto.toLowerCase()}: no necesita reporte.`);
     }
-    if (conPausas && !dentroDeLaFranja(conPausas, recibidoEn)) {
+    if (conPausas && !dentroDeLaFranja(conPausas, momento)) {
       throw new Error(`La hora de este reporte (${reporte.franja}) ya cerró. Quedó registrado como "No reportó".`);
     }
+    return conPausas;
+  },
+
+  // Con Supabase: se suben las fotos y se inserta el reporte. La base de datos vuelve a validar
+  // con SU hora (now()) que el reporte llegue dentro de la franja; si no, lo rechaza.
+  // En la demo se hace la misma validación con la hora del servidor obtenida por internet.
+  // pausas = pausas y actividades autorizadas del día. Con Supabase el servidor usa SUS registros (tabla pausas):
+  // la ventana se extiende por los minutos de pausa que cayeron dentro de ella (0016).
+  // Sin señal (opciones.creadoEn, viene de la cola): se valida con la hora en que el trabajador lo HIZO y el
+  // servidor marca "Reportó (sin conexión)" o, si pasó el plazo de la empresa, "Llegó fuera de plazo".
+  // opciones.clave evita duplicados si el envío se repite.
+  enviarReporte: async (reporte, pausas = [], opciones = {}) => {
+    const enLinea = await sincronizarHora();
+    if (opciones.creadoEn && !enLinea) throw new ErrorSinSenal();
+    if (!enLinea && !horaVerificada()) {
+      throw new Error('Sin conexión: no podemos verificar la hora oficial. Conéctate e intenta de nuevo.');
+    }
+    const recibidoEn = ahoraServidor();
+    const hechoEn = opciones.creadoEn ? new Date(opciones.creadoEn) : recibidoEn;
+    const conPausas = api.validarReporte(reporte, pausas, hechoEn);
     await espera(600); // simula la subida
+    const estado = !opciones.creadoEn
+      ? 'a_tiempo'
+      : recibidoEn > limiteSinConexion(hechoEn, api.getIndicadores().plazoSinConexion)
+        ? 'fuera_de_plazo'
+        : 'sin_conexion';
     return {
       ...reporte,
-      id: `local-${Date.now()}`,
-      enviadoEn: recibidoEn,
-      estado: 'a_tiempo',
+      id: opciones.clave ?? `local-${Date.now()}`,
+      clave: opciones.clave,
+      enviadoEn: hechoEn, // hora en que lo hizo (la que cuenta para la ventana)
+      recibidoEn, // hora en que llegó al servidor
+      estado,
       // Nota del reporte: "Extendido +15 min por desayuno" (la calcula el servidor con sus registros de pausas)
       extensionMin: conPausas?.extensionMin ?? 0,
       extensionTexto: textoExtension(conPausas),

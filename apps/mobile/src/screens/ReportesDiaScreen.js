@@ -102,13 +102,27 @@ export default function ReportesDiaScreen({ route }) {
                   {r.extra ? <Text style={s.extra}> HORAS EXTRAS</Text> : null}
                 </Text>
                 <Text style={s.hora}>
-                  Enviado a las {hhmm(r.enviadoEn)}
+                  {r.pendienteEnvio || (r.recibidoEn && r.estado !== 'a_tiempo') ? 'Hecho' : 'Enviado'} a las{' '}
+                  {hhmm(r.enviadoEn)}
+                  {r.recibidoEn && r.estado !== 'a_tiempo' ? ` · llegó ${hhmm(r.recibidoEn)}` : ''}
                   {r.bateria ? ` · ${textoBateria(r.bateria)}` : ''}
                   {r.extensionTexto ? ` · ${r.extensionTexto}` : ''}
                 </Text>
               </View>
-              <Text style={[s.estado, s.aTiempo]}>Reportó</Text>
+              {/* Sin señal: guardado en el celular, "Reportó (sin conexión)" o "Llegó fuera de plazo" */}
+              <Text style={[s.estado, r.pendienteEnvio || r.estado === 'fuera_de_plazo' ? s.guardado : s.aTiempo]}>
+                {r.pendienteEnvio
+                  ? 'Guardado'
+                  : r.estado === 'sin_conexion'
+                    ? 'Reportó (sin señal)'
+                    : r.estado === 'fuera_de_plazo'
+                      ? 'Fuera de plazo'
+                      : 'Reportó'}
+              </Text>
             </View>
+            {r.pendienteEnvio && (
+              <Text style={s.notaCola}>Hecho sin señal: se enviará solo cuando vuelva la señal.</Text>
+            )}
             <Text style={s.descripcion}>{r.descripcion}</Text>
             {r.fotosTarea.length > 0 && (
               <View style={s.fotos}>
@@ -152,6 +166,8 @@ const s = StyleSheet.create({
   extra: { color: color.morado, fontWeight: '800', fontSize: 11 },
   franja: { fontWeight: '700', color: color.texto },
   hora: { color: color.suave, fontSize: 13 },
+  guardado: { color: color.ambar, backgroundColor: color.ambarSuave },
+  notaCola: { color: color.ambar, fontSize: 12, marginTop: 6 },
   estado: {
     fontSize: 12,
     fontWeight: '700',

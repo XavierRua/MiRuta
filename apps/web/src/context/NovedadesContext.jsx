@@ -1,4 +1,7 @@
 import { createContext, useContext, useState } from 'react';
+import { useBitacora } from './BitacoraContext';
+import { useSesion } from './SesionContext';
+import { api } from '../services/api';
 import { FORMULARIOS_DEFECTO, normalizarPausas } from '../config/formularios';
 
 const NovedadesContext = createContext(null);
@@ -35,39 +38,74 @@ export function NovedadesProvider({ children }) {
   // Guarda solo una parte (p. ej. las pausas) sin tocar lo demás: cada parte tiene su propio permiso
   const guardarParte = (cambio) => guardarFormularios({ ...formularios, ...cambio });
   // Apagar el GPS de un trabajador: comentario obligatorio; queda quién, cuándo y por qué
+  // Cada cambio queda en la bitácora (quién, cuándo, qué)
+  const { registrar } = useBitacora();
+  const { empresaId } = useSesion();
+  const nombre = (id) => {
+    const t = api.getTrabajadores(empresaId).find((x) => x.id === id);
+    return t ? `${t.nombres} ${t.apellidos}` : id;
+  };
+
   const apagarGps = (registro) => {
     const nuevos = [{ id: `ap-${Date.now()}`, hora: new Date().toISOString(), ...registro }, ...apagados];
     setApagados(nuevos);
     escribir('miruta.apagados', nuevos);
+    registrar({ accion: 'Apagó el GPS', detalle: `${nombre(registro.trabajadorId)} · ${registro.motivo}` });
   };
   // Excluir horas de reporte (capacitaciones): no cuentan para la eficiencia
   const guardarExclusion = (ex) => {
     const nuevas = [{ id: `ex-${Date.now()}`, creadaEn: new Date().toISOString(), ...ex }, ...exclusiones];
     setExclusiones(nuevas);
     escribir('miruta.exclusiones', nuevas);
+    registrar({
+      accion: 'Excluyó horas de reporte',
+      detalle: `${ex.fecha} · ${ex.desde}–${ex.hasta} · ${ex.motivo} · ${ex.trabajadores?.length ?? 0} trabajador(es)`,
+    });
   };
-  // Habilitar una actividad (queda quién la autorizó) y cancelarla. Con Supabase: tabla actividades_autorizadas
-  // (0016); al insertarla, el servidor envía la notificación con sonido al trabajador.
-  const guardarActividades = (lista) => {
-    setActividades(lista);
-    escribir('miruta.actividades', lista);
-  };
-  const autorizarActividad = (a) =>
-    guardarActividades([
-      { id: `aut-${Date.now()}-${a.trabajadorId}`, creadaEn: new Date().toISOString(), estado: 'habilitada', ...a },
-      ...actividades,
-    ]);
-  const cancelarActividad = (id, por) =>
-    guardarActividades(
-      actividades.map((a) =>
-        a.id === id ? { ...a, estado: 'cancelada', canceladaPor: por, canceladaEn: new Date().toISOString() } : a,
-      ),
-    );
-
   const quitarExclusion = (id) => {
+    const ex = exclusiones.find((e) => e.id === id);
     const nuevas = exclusiones.filter((e) => e.id !== id);
     setExclusiones(nuevas);
     escribir('miruta.exclusiones', nuevas);
+    if (ex)
+      registrar({
+        accion: 'Quitó una exclusión de horas',
+        detalle: `${ex.fecha} · ${ex.desde}–${ex.hasta} · ${ex.motivo}`,
+      });
+  };
+  // Habilitar una actividad (queda quién la autorizó) y cancelarla. Con Supabase: tabla actividades_autorizadas
+  // (0016); al insertarla, el servidor envía la notificación con sonido al trabajador.
+  // (Con actualización funcional: al habilitarla a varios trabajadores a la vez se guardan todas.)
+  const actualizarActividades = (fn) =>
+    setActividades((l) => {
+      const lista = fn(l);
+      escribir('miruta.actividades', lista);
+      return lista;
+    });
+  const autorizarActividad = (a) => {
+    actualizarActividades((l) => [
+      {
+        id: `aut-${Date.now()}-${a.trabajadorId}`,
+        creadaEn: new Date().toISOString(),
+        estado: 'habilitada',
+        ...a,
+      },
+      ...l,
+    ]);
+    registrar({
+      accion: 'Habilitó una actividad',
+      detalle: `${nombre(a.trabajadorId)} · ${a.texto} · ${a.fecha} · ${a.modo === 'asignado' ? `${a.minutos} min` : 'tiempo libre'}`,
+    });
+  };
+  const cancelarActividad = (id, por) => {
+    const a = actividades.find((x) => x.id === id);
+    actualizarActividades((l) =>
+      l.map((x) =>
+        x.id === id ? { ...x, estado: 'cancelada', canceladaPor: por, canceladaEn: new Date().toISOString() } : x,
+      ),
+    );
+    if (a)
+      registrar({ accion: 'Canceló una actividad', detalle: `${nombre(a.trabajadorId)} · ${a.texto} · ${a.fecha}` });
   };
 
   return (

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FiCheck, FiPlus, FiRotateCcw, FiX } from 'react-icons/fi';
 import { FORMULARIOS_DEFECTO } from '../config/formularios';
 import { useNovedades } from '../context/NovedadesContext';
+import { useBitacora } from '../context/BitacoraContext';
 
 const CLASES = [
   ['moto', 'Moto'],
@@ -15,6 +16,7 @@ const nuevoId = (p) => `${p}-${Date.now().toString(36)}`;
 // La app del trabajador los lee al iniciar (con Supabase: tablas de 0014).
 export default function ConfigFormularios() {
   const { formularios, guardarParte } = useNovedades();
+  const { registrar } = useBitacora();
   const [f, setF] = useState(formularios);
   const [guardado, setGuardado] = useState(false);
   const cambiar = (campo, valor) => {
@@ -186,6 +188,10 @@ export default function ConfigFormularios() {
         <button
           className="btn primario"
           onClick={() => {
+            registrar({
+              accion: 'Cambió los formularios del trabajador',
+              detalle: `${f.preguntasSalud.length} preguntas de salud · ${f.itemsPreoperacional.length} ítems del preoperacional`,
+            });
             guardarParte({
               preguntasSalud: f.preguntasSalud,
               itemsPreoperacional: f.itemsPreoperacional,

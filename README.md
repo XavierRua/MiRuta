@@ -23,7 +23,7 @@ Las dos se conectarán a **Supabase** (base de datos, inicio de sesión, archivo
 4. [Estructura de carpetas](#4-estructura-de-carpetas)
 5. [Librerías instaladas](#5-librerías-instaladas)
 6. [Base de datos (Supabase)](#6-base-de-datos-supabase)
-7. [Permisos por rol (interruptores)](#7-permisos-por-rol-interruptores)
+7. [Perfiles y permisos (interruptores)](#7-perfiles-y-permisos-interruptores)
 8. [Dónde se cambia cada regla](#8-dónde-se-cambia-cada-regla)
 9. [Instalar y ejecutar](#9-instalar-y-ejecutar)
 10. [Probar la demo](#10-probar-la-demo)
@@ -174,22 +174,27 @@ Fin del horario + 1 hora ──► se cierra el último reporte ──► "Jorna
 
 | Menú | Qué hace |
 |---|---|
+| **Empresas y planes** | Solo el administrador de la aplicación. Pestañas: **Empresas** (clientes: persona jurídica con NIT y dígito de verificación o persona natural con cédula, nombre corto, logo, dirección con mapa, representante legal, correos, teléfono y dos contactos; ficha con **Datos**, **Documentos** con versiones, **Administrador** y **Plan y pagos**; suspender y **Entrar**), **Planes** (crear y editar: trabajadores en número par, valor mensual y anual), **Solicitudes** (cambio de administrador: aprobar o rechazar), **Gastos y resultados** (gastos de la plataforma, ingresos y lo que queda por mes) y **Avisos** (prueba y días adicionales por terminar, pagos, documentos por vencer y lo que subieron las empresas). Avisa si una empresa nueva coincide con otra (posible prueba repetida). |
 | **Mapa en vivo** | Trabajadores en el mapa con foto, estado, batería y último envío; a pie / en vehículo. Botón **Apagar GPS** (comentario obligatorio). |
-| **Trabajadores** | Datos, celular vinculado (generar código de activación o desvincular), documentos. |
+| **Trabajadores** | Datos, celular vinculado (generar código de activación o desvincular), documentos. Muestra "n de N trabajadores activos en el plan" y no deja activar más celulares con el plan completo. |
 | **Vehículos** | Vehículos con SOAT y técnico-mecánica y sus vencimientos. |
 | **Programación** | Rutas, obras y zonas con fecha, hora, dirección o clic en el mapa, geocerca ajustable y repetición. Pestaña **Cumplimiento de visitas** con entradas, salidas y mapa del recorrido. |
 | **Geocercas** | Zonas con hora de entrada y salida. |
 | **Historial y km** | Por trabajador o todos: km, velocidades, excesos, eficiencia y filtros, con Excel y PDF. |
-| **Reportes de actividad** | Reportes con fotos, selfie y GPS; filtro por estado. **Excluir horas** (capacitaciones). |
+| **Reportes de actividad** | Reportes con fotos, selfie y GPS; filtro por estado (Reportó, No reportó, **Reportó (sin conexión)**, **Pendiente – sin conexión**, **Llegó fuera de plazo**, En pausa). Botón **Aceptar** para los que llegaron fuera de plazo (con permiso). **Excluir horas** (capacitaciones). |
 | **Desempeño** | Comparativo de trabajadores y registro de excesos de velocidad. |
 | **Horas extras** | Totales por día, semana, mes o rango y por sesión. |
 | **Actividades autorizadas** | Habilitar capacitación, reunión, cita médica, etc. a uno o varios trabajadores para una fecha, con tiempo libre o asignado; queda quién la autorizó y se puede cancelar. |
 | **Novedades y ausentismo** | Pestañas Estado de salud, Preoperacional, **Pausas y actividades** (con resumen por trabajador: descanso total y quién excede el almuerzo), Incidentes, GPS apagados, **Notificaciones** (leídas o no y cuándo) y **Ausentismo**, con KPIs y descarga en Excel o PDF. Cada pestaña es un permiso. |
 | **Alertas** | Salud no apto, falla en preoperacional, incidente, salida del área, no reportó, documentos, GPS apagado, etc. |
 | **Horarios** | Horario por empresa, grupo o trabajador. |
-| **Configuración** | Logo de la empresa, velocidad, eficiencia, geocercas, formularios de salud y preoperacional, **pausas** (nombre, ícono, grupo, duración en min u horas, activa) y quién más puede configurarlas. Cada sección depende de un permiso. |
+| **Perfiles y permisos** | Perfiles de la empresa (plantillas SG-SST y Trabajador, más los que se creen): encender o apagar cada permiso de la app y de la web, duplicar, borrar y asignar. Cada persona tiene un solo perfil. |
+| **Bitácora** | Quién cambió qué, cuándo, antes → después. Solo consulta (no se borra ni edita), con filtros y Excel/PDF. Se guarda 5 años. |
+| **Mi empresa** | El administrador de la empresa: sus datos y su plan (solo consulta), **documentos** (sube y actualiza; no borra) y **solicitud de cambio de administrador** con soporte (carta firmada o correo desde el correo registrado). |
+| **Configuración** | Velocidad, eficiencia, geocercas, formularios de salud y preoperacional, **pausas** (nombre, ícono, grupo, duración en min u horas, activa) y quién más puede configurarlas. Cada sección depende de un permiso. |
 
-- **Ver como (demo)**, abajo en el menú lateral: cambia entre Superadministrador, Administrador, Supervisor y SST para probar qué ve cada perfil.
+- **Ver como (demo)**, abajo en el menú lateral: cambia entre Administrador de la aplicación, Administrador de la empresa y cada perfil de la empresa para probar qué ve cada uno.
+- Avisos de pago arriba de cada pantalla: "por vencer" (7 días antes), "en periodo de gracia" (5 días) y "suspendida" (solo consulta).
 
 ---
 
@@ -294,7 +299,9 @@ MiRuta/
 | `archivos.js` | Archivos permanentes: fotos de documentos y registros en JSON (jornada del día, notificaciones…). |
 | `bandeja.js` | Bandeja de la campana: agrega avisos, pasa los programados cuando llega su hora y marca leídas (y avisa al servidor). |
 | `notificaciones.js` | Programa y cancela las notificaciones locales con sonido (reportes, visitas, documentos, pausas, excesos…). |
-| `horaServidor.js` | Hora confiable tomada del servidor (no del reloj del celular). |
+| `horaServidor.js` | Hora confiable tomada del servidor (no del reloj del celular). Sin señal se estima con el último desfase conocido. |
+| `cola.js` | Cola de envíos sin señal: guarda los reportes en un archivo con una clave única y los reenvía cada 30 s, al volver la app y al recuperar la señal. |
+| `conexion.js` | Simulación de "sin señal" para la demo (Menú → Seguridad). |
 | `pin.js` | Crear, verificar y cambiar el PIN; rechaza PIN débiles. |
 | `dispositivo.js` | Identificador de esta instalación y datos del celular (modelo, sistema). |
 | `fotos.js` | Toma fotos con la cámara y las comprime. |
@@ -322,9 +329,10 @@ MiRuta/
 | `src/navigation/menu.js` | Opciones del menú lateral; cada una puede pedir permisos para verse. |
 | `src/navigation/AppNavigator.jsx` | Muestra la pantalla elegida en el menú. |
 | `src/screens/` | Una pantalla por opción del menú (ver tabla 3.2) y `LoginScreen`. |
+| `src/components/empresas/` | Piezas de **Empresas y planes** y **Mi empresa**: formulario del cliente, ficha, documentos con versiones, solicitudes, plan y pagos, planes, gastos y avisos. |
 | `src/components/` | `Sidebar` (menú lateral, empresa, "Ver como"), `Mapa`, `MapaSelector` (programar con clic y arrastre), `MapaRecorrido`, `Modal`, `ProgramacionModal`, `VisitaDetalleModal`, `CelularModal` (código de activación), `ApagarGpsModal`, `ExcluirHorasModal`, `ConfigFormularios`, `ConfigPausas`, `ConfigLogo`, `FiltroPeriodo`, `FiltroHistorialAdmin`, `ChipEficiencia`, `Avatar`, `FotoInput`, `LeyendaDesplazamiento`. |
-| `src/context/` | `SesionContext` (usuario, empresa, pantalla), `PermisosContext` (permisos web por rol), `ConfigContext` (indicadores y logos), `ProgramacionContext` (visitas programadas), `NovedadesContext` (formularios, pausas, GPS apagados y horas excluidas). |
-| `src/config/` | `app.js` (claves), `indicadores.js`, `formularios.js` (salud, preoperacional y pausas por defecto), `permisos.js` (roles y permisos web). |
+| `src/context/` | `PlataformaContext` (empresas, planes, pagos, documentos, solicitudes, gastos y avisos), `SesionContext` (usuario, empresa, pantalla, "ver como"), `BitacoraContext` (registro de cambios), `PermisosContext` (perfiles de la empresa, sus permisos y a quién se asignan), `ConfigContext` (indicadores y logos), `ProgramacionContext` (visitas programadas), `NovedadesContext` (formularios, pausas, GPS apagados y horas excluidas). |
+| `src/config/` | `app.js` (claves), `indicadores.js`, `formularios.js` (salud, preoperacional y pausas por defecto), `permisos.js` (catálogo de permisos y plantillas), `planes.js` (planes iniciales, días de prueba, documentos del cliente, departamentos y dígito de verificación del NIT). |
 | `src/constants/` | Estados del trabajador y tipos de alerta con su ícono y color. |
 | `src/services/api.js` | Única puerta a los datos (hoy ejemplo). |
 | `src/services/geocodificacion.js` | Buscar direcciones con Nominatim (OpenStreetMap), gratis y con límite de 1 por segundo. |
@@ -413,6 +421,8 @@ Las migraciones se ejecutan **en orden** en el SQL Editor de Supabase (o con `su
 | `0013_desplazamiento` | A pie, en vehículo o quieto: km y tiempos por jornada y por geocerca. |
 | `0014_inicio_jornada_pausas_incidentes` | Salud y preoperacional configurables, pico y placa, pausas, incidentes, apagado del GPS, horas excluidas, ausentismo y alertas con sonido. |
 | `0015_notificaciones_logo_empresa` | Constancia de entrega y lectura de cada notificación y logo de la empresa (bucket `logos`). |
+| `0019_clientes_planes_documentos_solicitudes_gastos` | Datos del cliente (tipo, NIT con DV o cédula, contactos, representante, administrador), planes editables, pagos y cambios de plan (subir anual con pago de la diferencia, bajar al renovar), prueba y días adicionales por cliente con avisos, una sola prueba por NIT o cédula y coincidencias, documentos con versiones (bucket privado), solicitudes de cambio de administrador, gastos de la plataforma y resultados por mes. El logo lo cambia solo el administrador de la aplicación. |
+| `0018_cimientos_perfiles_planes_bitacora_sin_senal` | Perfiles por empresa (plantillas SG-SST y Trabajador, un perfil por persona, `tiene_permiso` por perfil), planes y pagos con gracia y suspensión (escritura bloqueada, límite de trabajadores activos), bitácora inmutable de 5 años, reportes sin señal (Pendiente, Reportó sin conexión, Llegó fuera de plazo y aceptación) y alerta de celular sin conexión. |
 | `0017_ingresos_bateria` | Registro de ingresos a la app (y PIN incorrectos) con batería y ubicación, llegada tarde con tolerancia, batería baja, batería en reportes y al iniciar la jornada, y alertas por permiso. |
 | `0016_pausas_actividades_extension_reportes` | Tiempos de pausa por empresa (veces por jornada y bolsa de pausa activa), actividades autorizadas por trabajador y fecha, extensión de la ventana de reporte por pausas, "En pausa" fuera de la eficiencia e informe de pausas. |
 
@@ -421,13 +431,17 @@ Funciones importantes que viven en el servidor:
 - `marcar_no_reporto()`: se ejecuta cada minuto con `pg_cron` y se salta las horas excluidas o posteriores a un apagado.
 - `alertar_formularios_pendientes()`: avisa si a los 30 min no llenó salud y preoperacional.
 - `apagar_gps()`: revisa el permiso y el comentario y cierra la jornada.
-- `tiene_permiso('clave')`: dice si el rol del usuario tiene un permiso encendido.
+- `tiene_permiso('clave')`: dice si el perfil del usuario tiene el permiso (el administrador de la empresa y el de la aplicación tienen todos).
+- `estado_empresa()` / `avisar_pagos()`: estado del plan (activa, por vencer, gracia, suspendida) y avisos de pago.
+- `vencer_pendientes()` y `alertar_sin_conexion()`: "Pendiente – sin conexión" pasa a "No reportó" al vencer el plazo; alerta si el celular lleva N minutos sin contacto.
+- `aceptar_reporte_fuera_de_plazo()`, `registrar_bitacora()` y `limpiar_bitacora()` (5 años).
 - `marcar_notificaciones_leidas()`: guarda la hora de lectura una sola vez.
-- `guardar_logo_empresa()`: guarda o quita el logo de la empresa.
+- `guardar_logo_empresa()`: guarda o quita el logo de una empresa (solo el administrador de la aplicación).
+- `registrar_pago()`, `cambiar_plan()`, `resolver_solicitud_admin()`, `buscar_coincidencias()` y `resultados_plataforma()`: pagos, planes, cambio de administrador, pruebas repetidas e ingresos contra gastos (solo el administrador de la aplicación).
 
 ---
 
-## 7. Permisos por rol (interruptores)
+## 7. Perfiles y permisos (interruptores)
 
 Cada función tiene una **clave**. En el código se usa así:
 
@@ -439,27 +453,13 @@ Cada función tiene una **clave**. En el código se usa así:
 if (puede('web.gps.apagar')) { … }
 ```
 
-- **App:** catálogo en `apps/mobile/src/config/permisos.js`. Por ahora el trabajador tiene todos encendidos. Algunos ejemplos: `reportes.enviar`, `horasExtra.usar`, `visitas.ver`, `salud.reportar`, `preoperacional.diligenciar`, `pausas.usar`, `incidentes.reportar`, `desplazamiento.ver`, `notificaciones.ver`, `seguridad.cambiarPin`, `perfil.solicitarEliminacion`.
-- **Web:** catálogo y valores iniciales por rol en `apps/web/src/config/permisos.js`:
-
-| Permiso web | Admin | Supervisor | SST |
-|---|:-:|:-:|:-:|
-| `web.configuracion.general` (velocidad, eficiencia, geocercas) | ✅ | | |
-| `web.formularios.configurar` (salud y preoperacional) | ✅ | | |
-| `web.pausas.configurar` (tiempos de las pausas) | ✅ | | ✅ |
-| `web.actividades.autorizar` | ✅ | ✅ | ✅ |
-| `web.empresa.logo` | ✅ | | |
-| `web.salud.verRespuestas` (dato sensible) | ✅ | ✅ | ✅ |
-| `web.preoperacional.ver` · `web.pausas.ver` · `web.incidentes.ver` | ✅ | ✅ | ✅ |
-| `web.gps.apagar` | ✅ | ✅ | ✅ |
-| `web.ausentismo.ver` · `web.notificaciones.ver` · `web.ingresos.ver` | ✅ | ✅ | ✅ |
-| `web.alertas.llegadaTarde` · `web.alertas.bateriaBaja` (quién recibe la alerta) | ✅ | ✅ | ✅ |
-| `web.reportes.excluirHoras` | ✅ | ✅ | ✅ |
-
-- En el servidor son las tablas `permisos_catalogo` y `permisos_rol`. El servidor vuelve a revisar cada permiso, así que no basta con ocultar un botón en la pantalla.
+- **Perfiles por empresa:** cada empresa crea sus perfiles y enciende sus permisos (app y web en el mismo perfil). Cada persona tiene **un solo perfil**. Arranca con dos plantillas: **SG-SST** y **Trabajador**. El perfil del trabajador decide qué ve en la app.
+- **Administrador de la empresa:** siempre tiene todo y no necesita perfil. **Administrador de la aplicación:** crea las empresas, maneja planes y pagos y puede entrar a cualquier empresa (cada entrada queda en la bitácora).
+- **App:** catálogo en `apps/mobile/src/config/permisos.js` (p. ej. `reportes.enviar`, `horasExtra.usar`, `visitas.ver`, `pausas.usar`, `seguridad.cambiarPin`).
+- **Web:** catálogo, plantillas y grupos en `apps/web/src/config/permisos.js` (p. ej. `web.pausas.configurar`, `web.gps.apagar`, `web.perfiles.gestionar`, `web.bitacora.ver`, `web.reportes.aceptarFueraPlazo`, `web.alertas.sinConexion`). Las alertas también son permisos: quien no tiene el permiso no recibe esa alerta.
+- La lista completa, con para qué sirve cada permiso, está en la hoja **MiRuta – Catálogo de permisos**.
+- En el servidor: `permisos_catalogo`, `plantillas_perfil`, `perfiles_empresa`, `perfil_permisos` y `perfiles.perfil_id` (0018). El servidor vuelve a revisar cada permiso, así que no basta con ocultar un botón.
 - Para agregar una función nueva: 1) crear su clave en `config/permisos.js`, 2) envolverla con `<Permiso>` o `puede()`, 3) agregarla al catálogo en una migración.
-
-> "Supervisor" = **Jefe de servicio técnico**. El nombre final se define con los perfiles de la web.
 
 ---
 
@@ -478,7 +478,8 @@ if (puede('web.gps.apagar')) { … }
 | Textos de privacidad y términos | `apps/mobile/src/config/legal.js` |
 | Texto de la autorización de datos | `apps/mobile/src/constants/autorizacion.js` |
 | Colores | `apps/mobile/src/theme/colors.js` · `apps/web/src/theme/styles.css` |
-| Permisos por rol | `apps/mobile/src/config/permisos.js` · `apps/web/src/config/permisos.js` |
+| Perfiles, permisos y plantillas | `apps/mobile/src/config/permisos.js` · `apps/web/src/config/permisos.js` |
+| Plazo de reportes sin señal y alerta sin conexión | Web → Configuración (por empresa) · `apps/mobile/src/config/indicadores.js` |
 
 ---
 
@@ -574,9 +575,10 @@ npm run build      # genera la carpeta dist/ lista para Cloudflare Pages
 
 ## 13. Pendientes y hoja de ruta
 
-- [ ] **Conectar Supabase:** cambiar `services/api.js` en la app y en la web, aplicar las migraciones 0001 → 0017 y crear las tareas de `pg_cron`.
-- [ ] **Rastreo GPS en segundo plano** por horario y cola sin señal (`services/rastreo.js`). Necesita un *development build*: no funciona en Expo Go.
-- [ ] **Perfiles de la web** (Superadministrador, Administrador de empresa, Jefe de servicio técnico, SST) con inicio de sesión real, y pantalla para encender o apagar todos los permisos por rol.
+- [ ] **Conectar Supabase:** cambiar `services/api.js` en la app y en la web, aplicar las migraciones 0001 → 0019 y crear las tareas de `pg_cron`.
+- [ ] **Rastreo GPS en segundo plano** por horario (`services/rastreo.js`) y reloj interno del celular para la hora sin señal. Necesita un *development build*: no funciona en Expo Go.
+- [x] Perfiles por empresa, planes y suspensión, bitácora y reportes sin señal (cola en `services/cola.js`). Falta el inicio de sesión real de la web.
+- [ ] Registro propio de empresas (por ahora solo las crea el administrador de la aplicación).
 - [ ] Alerta **con sonido** en la web mediante Realtime.
 - [ ] Reconocimiento de actividad del sistema (Activity Recognition / Core Motion) como señal extra para a pie / vehículo.
 - [ ] Reconocimiento facial **opcional**, con prueba de vida (dato biométrico, requiere autorización expresa).
@@ -597,6 +599,7 @@ npm run build      # genera la carpeta dist/ lista para Cloudflare Pages
 | No suenan las notificaciones | Revisa el permiso de notificaciones y que el celular no esté en "No molestar". En Android, el canal se llama "Reportes de actividad". |
 | Aviso "El reloj de tu celular está corrido" | Activa la hora automática del celular. La app igual usa la hora del servidor. |
 | La web muestra datos viejos de configuración | Borra los datos del sitio (localStorage) en el navegador. |
+| Probar los reportes sin señal | ☰ → Seguridad → "Simular sin señal (demo)", haz el reporte y luego apaga la opción: se envía solo. |
 | Quiero empezar la app desde cero | ☰ → Seguridad → "Desvincular este celular (solo en la demo)". |
 
 ---

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { color } from '../theme/colors';
 import { config } from '../config/app';
@@ -8,11 +8,20 @@ import { useSesion } from '../context/SesionContext';
 import { useDocumentos } from '../context/DocumentosContext';
 import { Permiso } from '../context/PermisosContext';
 import { CLAVES, borrarClave, guardar, leer } from '../services/almacen';
+import { simularSinSenal, sinSenalSimulada } from '../services/conexion';
+import { useReportes } from '../context/ReportesContext';
 
 // Menú → Seguridad: cambiar la contraseña (PIN) y eliminar la cuenta (antes estaba en Mi perfil)
 export default function SeguridadScreen({ navigation }) {
   const { desvincularDemo } = useSesion();
   const { borrarTodo } = useDocumentos();
+  const { pendientesEnvio } = useReportes();
+  // Solo demo: simular que el celular se quedó sin señal para probar la cola de reportes
+  const [sinSenal, setSinSenal] = useState(sinSenalSimulada());
+  const cambiarSenal = (v) => {
+    simularSinSenal(v);
+    setSinSenal(v);
+  };
 
   // Eliminación de la cuenta: el trabajador la solicita y el administrador la aprueba
   const [eliminacion, setEliminacion] = useState(null);
@@ -97,6 +106,22 @@ export default function SeguridadScreen({ navigation }) {
           </Pressable>
         )}
       </Permiso>
+
+      {config.modoDemo && (
+        <View style={s.opcion}>
+          <View style={[s.icono, { backgroundColor: color.ambarSuave }]}>
+            <Ionicons name="cloud-offline-outline" size={22} color={color.ambar} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.opcionTexto}>Simular sin señal (demo)</Text>
+            <Text style={s.nota}>
+              Los reportes se guardan en el celular y se envían al apagar esta opción.
+              {pendientesEnvio > 0 ? ` Guardados: ${pendientesEnvio}.` : ''}
+            </Text>
+          </View>
+          <Switch value={sinSenal} onValueChange={cambiarSenal} />
+        </View>
+      )}
 
       {config.modoDemo && (
         <Pressable onPress={desvincularDemo}>

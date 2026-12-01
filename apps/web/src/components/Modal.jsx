@@ -1,7 +1,8 @@
-export default function Modal({ titulo, onCerrar, children, pie }) {
+// ancho: 'grande' para fichas con pestañas (p. ej., la ficha de una empresa)
+export default function Modal({ titulo, onCerrar, children, pie, ancho }) {
   return (
     <div className="modal-fondo" onClick={onCerrar}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal ${ancho ?? ''}`} onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>{titulo}</h2>
           <button className="icono" onClick={onCerrar}>

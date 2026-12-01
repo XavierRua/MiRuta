@@ -1,45 +1,201 @@
-import { createContext, useContext, useState } from 'react';
-import { PERMISOS_WEB_POR_ROL, ROLES_CONFIGURABLES } from '../config/permisos';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { PERMISOS_APP, PERMISOS_WEB, PLANTILLAS, textoPermiso } from '../config/permisos';
+import { api } from '../services/api';
 import { useSesion } from './SesionContext';
+import { useBitacora } from './BitacoraContext';
 
 const PermisosContext = createContext(null);
-const CLAVE = 'miruta.permisosWeb';
-const leer = () => {
-  try {
-    return JSON.parse(localStorage.getItem(CLAVE) ?? 'null') ?? PERMISOS_WEB_POR_ROL;
-  } catch {
-    return PERMISOS_WEB_POR_ROL;
-  }
+const CLAVE = 'miruta.perfiles';
+
+// Perfil de ejemplo creado por la empresa (no es plantilla): así se ve un perfil propio
+const JEFE = {
+  nombre: 'Jefe de servicio técnico',
+  descripcion: 'Creado por la empresa: supervisa a los técnicos en campo',
+  permisos: [
+    'web.salud.verRespuestas',
+    'web.preoperacional.ver',
+    'web.pausas.ver',
+    'web.incidentes.ver',
+    'web.gps.apagar',
+    'web.ausentismo.ver',
+    'web.reportes.excluirHoras',
+    'web.notificaciones.ver',
+    'web.ingresos.ver',
+    'web.actividades.autorizar',
+    'web.alertas.llegadaTarde',
+    'web.alertas.bateriaBaja',
+    'web.alertas.sinConexion',
+    'web.reportes.aceptarFueraPlazo',
+  ],
 };
 
-// Permisos del perfil que inició sesión. puede('web.pausas.configurar') → true / false.
-// En la demo se guardan en el navegador; con Supabase, en permisos_rol (y el servidor los vuelve a revisar).
+// Perfiles con los que arranca una empresa: las plantillas SG-SST y Trabajador (copias que la empresa puede cambiar)
+function perfilesIniciales(empresaId) {
+  const lista = PLANTILLAS.map((p) => ({
+    id: `${empresaId}-${p.id}`,
+    nombre: p.nombre,
+    descripcion: p.descripcion,
+    permisos: [...p.permisos],
+    plantilla: p.id,
+  }));
+  if (empresaId === 'e1') lista.push({ id: 'e1-jefe', ...JEFE, permisos: [...JEFE.permisos] });
+  return lista;
+}
+
+function leer() {
+  try {
+    return JSON.parse(localStorage.getItem(CLAVE) ?? 'null') ?? { perfiles: {}, asignaciones: {} };
+  } catch {
+    return { perfiles: {}, asignaciones: {} };
+  }
+}
+
+// Perfiles de cada empresa y el de cada persona. puede('web.pausas.configurar') → true / false.
+// Administrador de la aplicación y administrador de la empresa: todo. Los demás: lo que tenga su perfil.
+// En la demo se guarda en el navegador; con Supabase: perfiles_empresa, perfil_permisos y perfiles.perfil_id (0018),
+// y el servidor vuelve a revisar cada permiso (tiene_permiso).
 export function PermisosProvider({ children }) {
-  const { usuario } = useSesion();
-  const [porRol, setPorRol] = useState(leer);
-  const rol = usuario?.rolClave ?? 'admin';
+  const { usuario, empresaId } = useSesion();
+  const { registrar } = useBitacora();
+  const [datos, setDatos] = useState(leer);
 
-  const puede = (clave) => rol === 'superadmin' || rol === 'admin' || (porRol[rol] ?? []).includes(clave);
-  const tiene = (r, clave) => (porRol[r] ?? []).includes(clave);
-  const esAdministrador = rol === 'superadmin' || rol === 'admin';
-
-  // Solo el administrador enciende o apaga permisos de los demás perfiles
-  const cambiarPermiso = (r, clave, encendido) => {
-    if (!esAdministrador || !ROLES_CONFIGURABLES.includes(r)) return;
-    const lista = new Set(porRol[r] ?? []);
-    if (encendido) lista.add(clave);
-    else lista.delete(clave);
-    const nuevo = { ...porRol, [r]: [...lista] };
-    setPorRol(nuevo);
+  const guardar = (nuevo) => {
+    setDatos(nuevo);
     try {
       localStorage.setItem(CLAVE, JSON.stringify(nuevo));
     } catch {
-      // sin almacenamiento: queda solo mientras la página esté abierta
+      // queda en memoria
     }
   };
 
+  // La primera vez que se abre una empresa, recibe sus perfiles iniciales
+  useEffect(() => {
+    if (empresaId && !datos.perfiles[empresaId]) {
+      guardar({ ...datos, perfiles: { ...datos.perfiles, [empresaId]: perfilesIniciales(empresaId) } });
+    }
+  }, [empresaId]);
+
+  const perfiles = datos.perfiles[empresaId] ?? perfilesIniciales(empresaId);
+
+  // Personas de la empresa (trabajadores de la app y usuarios de la web) con su perfil
+  const personas = [
+    ...api.getTrabajadores(empresaId).map((t) => ({ ...t, tipo: 'Trabajador', inicial: 'trabajador' })),
+    ...api.getUsuariosWeb(empresaId).map((u) => ({ ...u, tipo: u.cargo, inicial: u.perfilInicial })),
+  ].map((p) => {
+    const asignado = datos.asignaciones[p.id];
+    const perfilId =
+      asignado && perfiles.some((x) => x.id === asignado)
+        ? asignado
+        : (perfiles.find((x) => x.id === `${empresaId}-${p.inicial}`)?.id ?? null);
+    return { ...p, perfilId };
+  });
+
+  const esAdministrador = usuario?.tipo === 'plataforma' || usuario?.tipo === 'admin';
+  const esPlataforma = usuario?.tipo === 'plataforma';
+  const miPerfil = perfiles.find((p) => p.id === usuario?.perfilId);
+  const puede = (clave) => esAdministrador || !!miPerfil?.permisos.includes(clave);
+  const tiene = (perfilId, clave) => !!perfiles.find((p) => p.id === perfilId)?.permisos.includes(clave);
+
+  const cambiarPerfiles = (lista, bitacora) => {
+    guardar({ ...datos, perfiles: { ...datos.perfiles, [empresaId]: lista } });
+    if (bitacora) registrar(bitacora);
+  };
+
+  // ---------- Acciones del administrador de la empresa (o de quien tenga web.perfiles.gestionar) ----------
+  const crearPerfil = ({ nombre, descripcion = '', copiarDe }) => {
+    const base = perfiles.find((p) => p.id === copiarDe);
+    const nuevo = {
+      id: `${empresaId}-p${Date.now().toString(36)}`,
+      nombre,
+      descripcion,
+      permisos: base ? [...base.permisos] : [],
+    };
+    cambiarPerfiles([...perfiles, nuevo], {
+      accion: 'Creó un perfil',
+      detalle: base ? `${nombre} (copia de ${base.nombre})` : nombre,
+    });
+    return nuevo;
+  };
+  const editarPerfil = (id, cambio) => {
+    const antes = perfiles.find((p) => p.id === id);
+    cambiarPerfiles(
+      perfiles.map((p) => (p.id === id ? { ...p, ...cambio } : p)),
+      cambio.nombre && cambio.nombre !== antes.nombre
+        ? { accion: 'Renombró un perfil', detalle: 'Perfil', antes: antes.nombre, despues: cambio.nombre }
+        : null,
+    );
+  };
+  const eliminarPerfil = (id) => {
+    const p = perfiles.find((x) => x.id === id);
+    if (personas.some((x) => x.perfilId === id)) return false; // primero hay que pasar sus personas a otro perfil
+    cambiarPerfiles(
+      perfiles.filter((x) => x.id !== id),
+      { accion: 'Eliminó un perfil', detalle: p.nombre },
+    );
+    return true;
+  };
+  const cambiarPermiso = (perfilId, clave, encendido) => {
+    if (!esAdministrador && !puede('web.perfiles.gestionar')) return;
+    const p = perfiles.find((x) => x.id === perfilId);
+    if (!p) return;
+    const lista = new Set(p.permisos);
+    if (encendido) lista.add(clave);
+    else lista.delete(clave);
+    cambiarPerfiles(
+      perfiles.map((x) => (x.id === perfilId ? { ...x, permisos: [...lista] } : x)),
+      {
+        accion: encendido ? 'Encendió un permiso' : 'Apagó un permiso',
+        detalle: `${p.nombre} · ${textoPermiso(clave)}`,
+        antes: encendido ? 'Apagado' : 'Encendido',
+        despues: encendido ? 'Encendido' : 'Apagado',
+      },
+    );
+  };
+  const cambiarGrupo = (perfilId, claves, encendido) => {
+    const p = perfiles.find((x) => x.id === perfilId);
+    const lista = new Set(p.permisos);
+    claves.forEach((c) => (encendido ? lista.add(c) : lista.delete(c)));
+    cambiarPerfiles(
+      perfiles.map((x) => (x.id === perfilId ? { ...x, permisos: [...lista] } : x)),
+      {
+        accion: encendido ? 'Encendió un grupo de permisos' : 'Apagó un grupo de permisos',
+        detalle: `${p.nombre} · ${claves.length} permisos`,
+      },
+    );
+  };
+  // Cada persona tiene un solo perfil: asignarle uno nuevo reemplaza el anterior
+  const asignar = (personaId, perfilId) => {
+    const persona = personas.find((x) => x.id === personaId);
+    const antes = perfiles.find((x) => x.id === persona?.perfilId)?.nombre ?? '—';
+    const despues = perfiles.find((x) => x.id === perfilId)?.nombre ?? '—';
+    guardar({ ...datos, asignaciones: { ...datos.asignaciones, [personaId]: perfilId } });
+    registrar({
+      accion: 'Cambió el perfil de una persona',
+      detalle: `${persona?.nombres} ${persona?.apellidos}`,
+      antes,
+      despues,
+    });
+  };
+
   return (
-    <PermisosContext.Provider value={{ rol, puede, tiene, esAdministrador, cambiarPermiso }}>
+    <PermisosContext.Provider
+      value={{
+        puede,
+        tiene,
+        esAdministrador,
+        esPlataforma,
+        miPerfil,
+        perfiles,
+        personas,
+        crearPerfil,
+        editarPerfil,
+        eliminarPerfil,
+        cambiarPermiso,
+        cambiarGrupo,
+        asignar,
+        totalPermisos: Object.keys(PERMISOS_APP).length + Object.keys(PERMISOS_WEB).length,
+      }}
+    >
       {children}
     </PermisosContext.Provider>
   );

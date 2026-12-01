@@ -32,8 +32,18 @@ import { Permiso, usePermisos } from '../context/PermisosContext';
 export default function JornadaScreen({ navigation }) {
   const { puede } = usePermisos();
   const { yo, horario, hoy } = useJornada();
-  const { franjas, conEstado, franjasRecordatorio, reportes, ahora, horaVerificada, desfaseMin, cierreHoy, pausas } =
-    useFranjasHoy();
+  const {
+    franjas,
+    conEstado,
+    franjasRecordatorio,
+    reportes,
+    ahora,
+    horaVerificada,
+    horaConocida,
+    desfaseMin,
+    cierreHoy,
+    pausas,
+  } = useFranjasHoy();
   const cfg = api.getIndicadores();
 
   // Eficiencia del día: se recalcula al enviar un reporte o cuando una hora queda "No reportó"
@@ -196,6 +206,7 @@ export default function JornadaScreen({ navigation }) {
               reportes={reportes}
               ahora={ahora}
               horaVerificada={horaVerificada}
+              horaConocida={horaConocida}
               desfaseMin={desfaseMin}
               onEnviar={abrirReporte}
               cierreHoy={cierreHoy}

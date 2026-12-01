@@ -11,6 +11,7 @@ import {
   horarios,
   jornadasEjemplo,
   reportesActividad,
+  usuariosWeb,
   desempenoDiario,
   recorridoEjemplo,
   trabajadores,
@@ -21,11 +22,12 @@ import {
 // Reportes esperados y enviados por trabajador y día (índice para calcular la eficiencia rápido)
 const reportesPorDia = new Map();
 reportesActividad.forEach((r) => {
-  if (r.estado === 'en_pausa') return; // hora cubierta por una pausa: no cuenta en la eficiencia
+  // Horas cubiertas por una pausa o todavía pendientes (sin conexión): no cuentan en la eficiencia
+  if (r.estado === 'en_pausa' || r.estado === 'pendiente') return;
   const clave = `${r.trabajadorId}|${aTextoFecha(r.fecha)}`;
   const c = reportesPorDia.get(clave) ?? { esperados: 0, enviados: 0 };
   c.esperados += 1;
-  if (r.estado === 'a_tiempo') c.enviados += 1;
+  if (r.estado === 'a_tiempo' || r.estado === 'sin_conexion') c.enviados += 1;
   reportesPorDia.set(clave, c);
 });
 
@@ -33,6 +35,7 @@ const enRango = (fecha, desde, hasta) => fecha >= desde && fecha <= hasta;
 
 export const api = {
   getEmpresas: () => empresas,
+  getUsuariosWeb: (empresaId) => usuariosWeb.filter((u) => u.empresaId === empresaId),
   // Cada trabajador con su modo de desplazamiento actual y el tipo de su vehículo (moto / carro).
   // Con GPS real: el modo llega con cada punto (lo detecta la app con los pasos y la velocidad).
   getTrabajadores: (empresaId) =>

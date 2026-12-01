@@ -10,7 +10,8 @@ function generarCodigo() {
 }
 
 // Gestión del celular vinculado de un trabajador: generar código de activación o desvincular
-export default function CelularModal({ trabajador: t, onCerrar }) {
+// sinCupo: la empresa ya tiene todos los trabajadores activos que permite su plan (solo aplica a quien no tiene celular)
+export default function CelularModal({ trabajador: t, onCerrar, sinCupo = false }) {
   const [celular, setCelular] = useState(t.celular);
   const [codigo, setCodigo] = useState(null);
   const [confirmar, setConfirmar] = useState(false);
@@ -51,6 +52,11 @@ export default function CelularModal({ trabajador: t, onCerrar }) {
           <button className="btn peq" onClick={() => navigator.clipboard?.writeText(codigo)}>
             <FiCopy /> Copiar
           </button>
+        </div>
+      ) : sinCupo && !t.celular ? (
+        <div className="aviso advertencia">
+          El plan de la empresa ya está completo. Para activar a este trabajador, desvincula el celular de alguien que
+          ya no trabaje o pide al administrador de la aplicación ampliar el plan.
         </div>
       ) : (
         <button className="btn primario" onClick={() => setCodigo(generarCodigo())}>

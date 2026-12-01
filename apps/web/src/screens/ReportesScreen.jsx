@@ -6,13 +6,22 @@ import Avatar from '../components/Avatar';
 import Modal from '../components/Modal';
 import { useEmpresa } from '../hooks/useEmpresa';
 import { api } from '../services/api';
+import { usePermisos } from '../context/PermisosContext';
+import { useBitacora } from '../context/BitacoraContext';
 
 const estados = {
   a_tiempo: { texto: 'Reportó', clase: 'ok' },
   no_reporto: { texto: 'No reportó', clase: 'danger' },
   en_pausa: { texto: 'En pausa', clase: 'morado' },
+  // Sin señal: hecho dentro de su hora y enviado después
+  sin_conexion: { texto: 'Reportó (sin conexión)', clase: 'info' },
+  // Todavía no llegan los datos del celular (no cuenta en la eficiencia hasta que lleguen o venza el plazo)
+  pendiente: { texto: 'Pendiente – sin conexión', clase: 'muted' },
+  // Llegó después del plazo de la empresa: cuenta como "No reportó" salvo que un perfil autorizado lo acepte
+  fuera_de_plazo: { texto: 'Llegó fuera de plazo', clase: 'warn' },
 };
-const filtrosEstado = ['todos', 'a_tiempo', 'no_reporto', 'en_pausa'];
+const filtrosEstado = ['todos', 'a_tiempo', 'no_reporto', 'sin_conexion', 'pendiente', 'fuera_de_plazo', 'en_pausa'];
+const ACEPTADOS = 'miruta.reportesAceptados';
 const POR_PAGINA = 50;
 
 // "2026-11-23" ⇄ Date local a las 00:00
@@ -32,6 +41,31 @@ export default function ReportesScreen() {
   const [abierto, setAbierto] = useState(null);
   const [excluyendo, setExcluyendo] = useState(false);
   const { exclusiones, guardarExclusion, quitarExclusion } = useNovedades();
+  const { puede } = usePermisos();
+  const { registrar } = useBitacora();
+  // Reportes que llegaron fuera de plazo y un perfil autorizado aceptó ({ id: "Quién · fecha" })
+  const [aceptados, setAceptados] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(ACEPTADOS) ?? '{}');
+    } catch {
+      return {};
+    }
+  });
+  const aceptar = (r, t) => {
+    const nuevos = { ...aceptados, [r.id]: new Date().toISOString() };
+    setAceptados(nuevos);
+    try {
+      localStorage.setItem(ACEPTADOS, JSON.stringify(nuevos));
+    } catch {
+      // queda en memoria
+    }
+    registrar({
+      accion: 'Aceptó un reporte fuera de plazo',
+      detalle: `${t.nombres} ${t.apellidos} · ${r.fecha.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · ${r.franja}`,
+      antes: 'No reportó',
+      despues: 'Reportó (aceptado)',
+    });
+  };
 
   // Validación del rango de fechas
   const error =
@@ -67,9 +101,13 @@ export default function ReportesScreen() {
   const persona = (id) => trabajadores.find((t) => t.id === id);
 
   const cuenta = (e) => todos.filter((r) => r.estado === e).length;
-  const recibidos = cuenta('a_tiempo');
-  // Las horas "En pausa" (cubiertas por una pausa completa) no cuentan en el cumplimiento
-  const esperados = todos.length - cuenta('en_pausa');
+  // Cuentan como recibidos: a tiempo, hechos sin conexión y los fuera de plazo que se aceptaron
+  const recibidos =
+    cuenta('a_tiempo') +
+    cuenta('sin_conexion') +
+    todos.filter((r) => r.estado === 'fuera_de_plazo' && aceptados[r.id]).length;
+  // Las horas "En pausa" y las "Pendiente – sin conexión" no cuentan (todavía) en el cumplimiento
+  const esperados = todos.length - cuenta('en_pausa') - cuenta('pendiente');
   const pct = esperados ? Math.round((recibidos / esperados) * 100) : 0;
   const pesoMB = (todos.reduce((s, r) => s + r.pesoKB, 0) / 1024).toFixed(1);
 
@@ -203,8 +241,22 @@ export default function ReportesScreen() {
                         </strong>
                         <small className="bloque">
                           {r.franja}
-                          {r.enviadoEn && ` · enviado ${hora(r.enviadoEn)}`}
+                          {r.enviadoEn && ` · ${r.estado === 'a_tiempo' ? 'enviado' : 'hecho'} ${hora(r.enviadoEn)}`}
                         </small>
+                        {/* Sin conexión: cuándo llegó al servidor */}
+                        {r.recibidoEn && r.estado !== 'a_tiempo' && (
+                          <small className="bloque">
+                            llegó{' '}
+                            {r.recibidoEn.toDateString() === r.fecha.toDateString()
+                              ? hora(r.recibidoEn)
+                              : r.recibidoEn.toLocaleString('es-CO', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                })}
+                          </small>
+                        )}
                         {/* Ventana extendida por una pausa: "Extendido +15 min por desayuno" */}
                         {r.extension && <small className="bloque texto-morado">{r.extension}</small>}
                       </td>
@@ -220,16 +272,30 @@ export default function ReportesScreen() {
                         <span className={`chip ${estados[r.estado].clase}`}>
                           {r.estado === 'en_pausa' ? `En pausa – ${r.pausa}` : estados[r.estado].texto}
                         </span>
+                        {r.estado === 'fuera_de_plazo' &&
+                          (aceptados[r.id] ? (
+                            <small className="bloque">Aceptado</small>
+                          ) : (
+                            puede('web.reportes.aceptarFueraPlazo') && (
+                              <button className="btn peq bloque-btn" onClick={() => aceptar(r, t)}>
+                                Aceptar
+                              </button>
+                            )
+                          ))}
                       </td>
                       <td className="celda-texto">
                         {r.descripcion ??
                           (r.estado === 'en_pausa' ? (
                             <em className="nota">Toda la hora en pausa: no necesitaba reporte</em>
+                          ) : r.estado === 'pendiente' ? (
+                            <em className="nota">
+                              El celular no envía datos desde las 9:40: se sabrá cuando vuelva la señal
+                            </em>
                           ) : (
                             <em className="nota">Sin reporte</em>
                           ))}
                       </td>
-                      <td>{r.estado !== 'a_tiempo' ? '—' : r.lugar}</td>
+                      <td>{r.descripcion ? r.lugar : '—'}</td>
                       <td>
                         {r.fotos > 0 && (
                           <span className="fotos-cuenta">
@@ -245,7 +311,7 @@ export default function ReportesScreen() {
                         )}
                       </td>
                       <td>
-                        {r.estado === 'a_tiempo' && (
+                        {r.descripcion && (
                           <button className="btn peq" onClick={() => setAbierto(r)}>
                             Ver
                           </button>
@@ -270,8 +336,10 @@ export default function ReportesScreen() {
             )}
           </section>
           <small className="nota">
-            Cada reporte solo se acepta dentro de su hora, según la hora del servidor. Las horas sin reporte quedan como
-            "No reportó" y generan una alerta.
+            Cada reporte se hace dentro de su hora. Sin señal, el celular lo guarda y lo envía después ("Reportó (sin
+            conexión)"); mientras no lleguen los datos la hora queda "Pendiente – sin conexión" y no cuenta en el
+            cumplimiento. Si llega después del plazo de la empresa (Configuración), queda "Llegó fuera de plazo" y
+            cuenta como no reportado, salvo que un perfil autorizado lo acepte.
           </small>
         </>
       )}

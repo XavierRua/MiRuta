@@ -9,6 +9,10 @@ import ReportesScreen from '../screens/ReportesScreen';
 import DesempenoScreen from '../screens/DesempenoScreen';
 import NovedadesScreen from '../screens/NovedadesScreen';
 import ActividadesScreen from '../screens/ActividadesScreen';
+import EmpresasScreen from '../screens/EmpresasScreen';
+import MiEmpresaScreen from '../screens/MiEmpresaScreen';
+import PerfilesScreen from '../screens/PerfilesScreen';
+import BitacoraScreen from '../screens/BitacoraScreen';
 import ProgramacionScreen from '../screens/ProgramacionScreen';
 import HorasExtraScreen from '../screens/HorasExtraScreen';
 import ConfiguracionScreen from '../screens/ConfiguracionScreen';
@@ -26,6 +30,10 @@ const pantallas = {
   programacion: ProgramacionScreen,
   novedades: NovedadesScreen,
   actividades: ActividadesScreen,
+  empresas: EmpresasScreen,
+  miEmpresa: MiEmpresaScreen,
+  perfiles: PerfilesScreen,
+  bitacora: BitacoraScreen,
   horasExtra: HorasExtraScreen,
   configuracion: ConfiguracionScreen,
   horarios: HorariosScreen,

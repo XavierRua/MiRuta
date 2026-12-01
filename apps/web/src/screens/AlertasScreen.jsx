@@ -1,4 +1,5 @@
 import { usePermisos } from '../context/PermisosContext';
+import { PERMISO_ALERTA } from '../components/Sidebar';
 import { useState } from 'react';
 import { alertaInfo as info } from '../constants/alertas';
 import { api } from '../services/api';
@@ -31,7 +32,6 @@ export default function AlertasScreen() {
   });
   // Las alertas de llegada tarde y batería baja solo las ven los perfiles con ese permiso
   const { puede } = usePermisos();
-  const PERMISO_ALERTA = { llegada_tarde: 'web.alertas.llegadaTarde', bateria_baja: 'web.alertas.bateriaBaja' };
   const alertas = [...salidas, ...api.getAlertas(indicadores.limiteVelocidad)]
     .filter((a) => !PERMISO_ALERTA[a.tipo] || puede(PERMISO_ALERTA[a.tipo]))
     .sort((a, b) => b.hora.padStart(5, '0').localeCompare(a.hora.padStart(5, '0')));

@@ -4,7 +4,8 @@ import { useHorasExtra } from '../context/HorasExtraContext';
 import { franjasDeSesion } from '../utils/horasExtra';
 import { HORA_SERVIDOR } from '../config/reportes';
 import { api } from '../services/api';
-import { ahoraServidor, desfaseMinutos, horaVerificada, sincronizarHora } from '../services/horaServidor';
+import { ahoraServidor, desfaseMinutos, horaConocida, horaVerificada, sincronizarHora } from '../services/horaServidor';
+import { suscribirConexion } from '../services/conexion';
 import { cierreDe, estadoFranja, franjasDelDia } from '../utils/reportes';
 import { aplicarPausas } from '../utils/pausas';
 import { useJornadaDia } from '../context/JornadaDiaContext';
@@ -31,9 +32,12 @@ export function useFranjasHoy() {
       setVerificada(horaVerificada());
     }, 20 * 1000);
     const sync = setInterval(sincronizar, HORA_SERVIDOR.resincronizarMin * 60 * 1000);
+    // Demo: al simular "sin señal" (o quitarlo) se actualiza de una vez
+    const quitar = suscribirConexion(sincronizar);
     return () => {
       clearInterval(reloj);
       clearInterval(sync);
+      quitar();
     };
   }, []);
 
@@ -82,6 +86,8 @@ export function useFranjasHoy() {
     reportes,
     ahora,
     horaVerificada: verificada,
+    // Sin señal pero con la hora oficial conocida (se sincronizó antes): se puede hacer el reporte y queda en cola
+    horaConocida: horaConocida(),
     desfaseMin: desfaseMinutos(),
   };
 }

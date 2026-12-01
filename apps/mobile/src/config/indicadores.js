@@ -8,4 +8,7 @@ export const INDICADORES = {
   toleranciaSalidaMin: 3, // minutos fuera de la geocerca antes de registrar la salida (evita saltos del GPS)
   toleranciaLlegadaMin: 10, // primer ingreso del día más de 10 min después del inicio → llegada tarde (alerta)
   bateriaBajaPct: 20, // por debajo de este nivel y sin cargar: aviso al trabajador y alerta
+  // Sin señal: plazo para que llegue un reporte hecho sin conexión ('mismo_dia', '24', '48' o '72' horas).
+  // Si llega después, queda "Llegó fuera de plazo" (cuenta como no reportado salvo que la empresa lo acepte).
+  plazoSinConexion: 'mismo_dia',
 };
