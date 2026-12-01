@@ -10,6 +10,7 @@ import {
   PLANES_INICIALES,
 } from '../config/planes';
 import { api } from '../services/api';
+import { PAQUETE_BASE_INICIAL } from '../config/paqueteBase';
 
 // Todo lo que maneja el administrador de la aplicación: empresas (clientes), planes, pagos, documentos,
 // solicitudes de cambio de administrador, gastos de la plataforma y sus avisos.
@@ -246,6 +247,43 @@ export function buscarCoincidencias(datos, empresas, excluirId) {
     .filter((c) => c.motivos.length);
 }
 
+// ---------- Uso de cada empresa (detectar clientes en riesgo) ----------
+// e.uso: { ultimoAccesoAdmin (ISO), usaronApp7d, reportes7d, esperados7d }.
+// Con Supabase lo calcula la función uso_empresas() (0023): último ingreso del administrador a la web,
+// trabajadores que abrieron la app en 7 días y reportes enviados contra esperados.
+export const DIAS_SIN_ENTRAR_RIESGO = 14;
+export function usoEmpresa(e, hoy = new Date()) {
+  const conCelular = api.getTrabajadores(e.id).filter((t) => t.celular).length;
+  const u = e.uso ?? {};
+  const diasAdmin = u.ultimoAccesoAdmin ? Math.floor((hoy - new Date(u.ultimoAccesoAdmin)) / 86400000) : null;
+  const pctApp = conCelular ? Math.round(((u.usaronApp7d ?? 0) / conCelular) * 100) : 0;
+  const pctReportes = u.esperados7d ? Math.round(((u.reportes7d ?? 0) / u.esperados7d) * 100) : null;
+  const motivos = [];
+  if (!conCelular) motivos.push('ningún trabajador ha activado la app');
+  else if (pctApp < 50)
+    motivos.push(`solo ${u.usaronApp7d ?? 0} de ${conCelular} trabajadores usaron la app en 7 días`);
+  if (pctReportes != null && pctReportes < 60) motivos.push(`envían el ${pctReportes} % de los reportes`);
+  if (diasAdmin == null) motivos.push('el administrador nunca ha entrado a la web');
+  else if (diasAdmin > DIAS_SIN_ENTRAR_RIESGO) motivos.push(`el administrador no entra hace ${diasAdmin} días`);
+  const nivel = !conCelular
+    ? { clave: 'sin_uso', texto: 'Sin uso', clase: 'danger' }
+    : pctApp >= 80 && (pctReportes ?? 100) >= 70 && (diasAdmin ?? 99) <= 7
+      ? { clave: 'alto', texto: 'Uso alto', clase: 'ok' }
+      : pctApp >= 50 && (pctReportes ?? 100) >= 60
+        ? { clave: 'medio', texto: 'Uso medio', clase: 'warn' }
+        : { clave: 'bajo', texto: 'Uso bajo', clase: 'danger' };
+  return {
+    conCelular,
+    usaronApp7d: u.usaronApp7d ?? 0,
+    pctApp,
+    pctReportes,
+    diasAdmin,
+    nivel,
+    motivos,
+    riesgo: motivos.length > 0,
+  };
+}
+
 // ---------- Datos de ejemplo ----------
 function ejemplo() {
   const hoy = aTextoFecha(new Date());
@@ -403,6 +441,10 @@ function ejemplo() {
       { tipo: 'historico', motivo: 'Terminó el contrato y no renovó', fecha: '2026-09-10T10:00:00', por: 'Xavier Rúa' },
     ],
   });
+  const haceIso = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
+  empresas[0].uso = { ultimoAccesoAdmin: haceIso(1), usaronApp7d: 6, reportes7d: 236, esperados7d: 270 };
+  empresas[1].uso = { ultimoAccesoAdmin: haceIso(19), usaronApp7d: 0, reportes7d: 6, esperados7d: 45 };
+  empresas[2].uso = { ultimoAccesoAdmin: haceIso(9), usaronApp7d: 0, reportes7d: 0, esperados7d: 0 };
   const version = (dias, nombre, quien) => ({
     id: nuevoId('v'),
     archivo: nombre,
@@ -570,7 +612,16 @@ function ejemplo() {
       leida: false,
     },
   ];
-  return { empresas, planes: PLANES_INICIALES, documentos, solicitudes, pagos, gastos, notificaciones };
+  return {
+    empresas,
+    planes: PLANES_INICIALES,
+    documentos,
+    solicitudes,
+    pagos,
+    gastos,
+    notificaciones,
+    paqueteBase: { ...PAQUETE_BASE_INICIAL, actualizadoEn: null },
+  };
 }
 
 function leer() {
@@ -595,6 +646,7 @@ export function PlataformaProvider({ children }) {
       return nuevo;
     });
   const { empresas, planes, documentos, solicitudes, pagos, gastos, notificaciones } = datos;
+  const paqueteBase = datos.paqueteBase ?? PAQUETE_BASE_INICIAL;
   const planDe = (e) => planes.find((p) => p.id === e?.planId);
   const notificar = (s, empresaId, texto) => ({
     notificaciones: [{ id: nuevoId('n'), fecha: ahora(), empresaId, texto, leida: false }, ...s.notificaciones],
@@ -616,6 +668,9 @@ export function PlataformaProvider({ children }) {
       ...d,
       planTrabajadores: plan?.trabajadores ?? 0,
       precio: { mensual: plan?.mensual ?? 0, anual: plan?.anual ?? null },
+      // Configuración con la que arrancó (copia del paquete base de ese momento)
+      configInicial: { ...paqueteBase, aplicadoEn: ahora() },
+      uso: null,
     };
     guardar((s) => ({ empresas: [...s.empresas, nueva] }));
     return nueva;
@@ -825,6 +880,17 @@ export function PlataformaProvider({ children }) {
     }));
   const borrarGasto = (id) => guardar((s) => ({ gastos: s.gastos.filter((x) => x.id !== id) }));
 
+  // Configuración inicial para empresas nuevas (no cambia las que ya existen)
+  const guardarPaqueteBase = (paquete, quien) =>
+    guardar(() => ({ paqueteBase: { ...paquete, actualizadoEn: ahora(), actualizadoPor: quien } }));
+  // Demo: el administrador de la empresa entró a la web (con Supabase sale del inicio de sesión)
+  const marcarAccesoAdmin = (id) =>
+    guardar((s) => ({
+      empresas: s.empresas.map((e) =>
+        e.id === id ? { ...e, uso: { ...(e.uso ?? {}), ultimoAccesoAdmin: ahora() } } : e,
+      ),
+    }));
+
   const marcarLeidas = () => guardar((s) => ({ notificaciones: s.notificaciones.map((n) => ({ ...n, leida: true })) }));
 
   return (
@@ -853,6 +919,9 @@ export function PlataformaProvider({ children }) {
         guardarGasto,
         borrarGasto,
         marcarLeidas,
+        paqueteBase,
+        guardarPaqueteBase,
+        marcarAccesoAdmin,
       }}
     >
       {children}

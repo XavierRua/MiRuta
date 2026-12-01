@@ -287,3 +287,9 @@ Revisión de la pestaña **Empresas y planes** de la web. Todo esto lo maneja **
 - **Suspendida**: los **trabajadores** (app) y los **perfiles** distintos al administrador quedan **sin acceso desde el primer día**. El **administrador de la empresa** entra **solo a consultar y descargar** durante los **días de consulta**: **30 por defecto**, cambiables en cada empresa por el administrador de la aplicación (ficha → Plan y pagos). El aviso le dice la fecha límite. Vencido el plazo, nadie de la empresa entra, aunque siga en Suspendidas ("Acceso de consulta vencido").
 - **En revisión sin acceso**: todos solo consultan. Al reactivar o aprobar, todo vuelve a la normalidad.
 - Con Supabase: `acceso_usuario()` y `mi_empresa()` (0022) aplican la regla en el servidor; la app muestra "Cuenta suspendida" o "Sin servicio".
+
+### 11. Resumen del negocio, uso de cada empresa y configuración inicial
+- **Resumen** (primera pestaña de Empresas y planes): ingresos del mes, ingreso mensual recurrente, clientes activos y en prueba, nuevos y cancelaciones del mes, clientes en riesgo, pruebas que terminan en 7 días, por cobrar y pendientes, con ingresos de 6 meses.
+- **Uso de cada empresa** (columna en Activas y pestaña **Uso** de la ficha): último ingreso del administrador a la web, trabajadores que usaron la app en 7 días, reportes enviados contra esperados. **En riesgo** si: ningún trabajador activó la app, menos de la mitad la usaron en 7 días, envían menos del 60 % de los reportes o el administrador no entra hace más de 14 días. Objetivo: llamar antes de que cancele.
+- **Configuración inicial** (paquete base): horario base, indicadores y alertas, y qué formularios y pausas se copian (salud, preoperacional, pausas y tipos de actividad) a cada empresa **nueva**. No cambia las existentes; cada empresa lo ajusta después.
+- Pendientes para cuando se empiece a cobrar: comprobante de pago y cuenta de cobro en PDF, y aceptación de términos y del tratamiento de datos.

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useSesion } from './context/SesionContext';
 import { usePermisos } from './context/PermisosContext';
 import { accesoEmpresa, avisosEmpresa, estadoEmpresa, usePlataforma } from './context/PlataformaContext';
@@ -9,8 +10,13 @@ import LoginScreen from './screens/LoginScreen';
 
 export default function App() {
   const { usuario, pantalla, empresaId } = useSesion();
-  const { empresas } = usePlataforma();
+  const { empresas, marcarAccesoAdmin } = usePlataforma();
   const { esAdministrador } = usePermisos();
+
+  // Demo: cuando el administrador de una empresa entra a la web, queda su último ingreso (para medir el uso)
+  useEffect(() => {
+    if (usuario?.tipo === 'admin' && empresaId) marcarAccesoAdmin(empresaId);
+  }, [usuario?.tipo, empresaId]);
 
   if (!usuario) return <LoginScreen />;
 

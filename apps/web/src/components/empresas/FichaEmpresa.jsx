@@ -5,6 +5,7 @@ import MapaSelector from '../MapaSelector';
 import DocumentosEmpresa from './DocumentosEmpresa';
 import PlanPagos from './PlanPagos';
 import HistorialEmpresa from './HistorialEmpresa';
+import UsoEmpresa from './UsoEmpresa';
 import { SolicitudCambioModal, SolicitudItem, textoAdmin } from './Solicitudes';
 import { buscarCoincidencias, estadoEmpresa, fechaLarga, usePlataforma } from '../../context/PlataformaContext';
 import { useConfig } from '../../context/ConfigContext';
@@ -14,6 +15,7 @@ const PESTANAS = [
   ['documentos', 'Documentos'],
   ['administrador', 'Administrador'],
   ['plan', 'Plan y pagos'],
+  ['uso', 'Uso'],
   ['historial', 'Historial'],
 ];
 
@@ -64,6 +66,16 @@ export function DatosEmpresa({ empresa: e, conCoincidencias }) {
         )}
         <dt>Cliente desde</dt>
         <dd>{fechaLarga(e.creadaEn)}</dd>
+        {e.configInicial && (
+          <>
+            <dt>Configuración inicial</dt>
+            <dd>
+              Paquete base copiado el {new Date(e.configInicial.aplicadoEn).toLocaleDateString('es-CO')} (horario{' '}
+              {e.configInicial.horario.semana.inicio}–{e.configInicial.horario.semana.fin}, límite{' '}
+              {e.configInicial.indicadores.limiteVelocidad} km/h)
+            </dd>
+          </>
+        )}
       </dl>
       {e.lat != null && (
         <div className="mapa-ficha">
@@ -173,6 +185,7 @@ export default function FichaEmpresa({ empresaId, pestanaInicial = 'datos', onCe
       {pestana === 'documentos' && <DocumentosEmpresa empresa={e} esPlataforma />}
       {pestana === 'administrador' && <AdministradorEmpresa empresa={e} esPlataforma />}
       {pestana === 'plan' && <PlanPagos empresa={e} editable />}
+      {pestana === 'uso' && <UsoEmpresa empresa={e} />}
       {pestana === 'historial' && <HistorialEmpresa empresa={e} />}
     </Modal>
   );

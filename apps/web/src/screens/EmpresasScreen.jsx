@@ -15,6 +15,8 @@ import FichaEmpresa from '../components/empresas/FichaEmpresa';
 import PlanesPanel from '../components/empresas/PlanesPanel';
 import GastosPanel from '../components/empresas/GastosPanel';
 import AvisosPanel, { contarAvisos } from '../components/empresas/AvisosPanel';
+import ResumenPanel from '../components/empresas/ResumenPanel';
+import PaqueteBasePanel from '../components/empresas/PaqueteBasePanel';
 import { SolicitudItem } from '../components/empresas/Solicitudes';
 import EstadoCuentaModal from '../components/empresas/EstadoCuentaModal';
 import { pesos } from '../config/planes';
@@ -25,6 +27,7 @@ import {
   fechaLarga,
   grupoEmpresa,
   tiempoSuspendida,
+  usoEmpresa,
   usePlataforma,
 } from '../context/PlataformaContext';
 import { useConfig } from '../context/ConfigContext';
@@ -55,7 +58,7 @@ export default function EmpresasScreen() {
   const { guardarLogo } = useConfig();
   const { setEmpresaId, irA } = useSesion();
   const { registrar } = useBitacora();
-  const [vista, setVista] = useState('empresas');
+  const [vista, setVista] = useState('resumen');
   const [editando, setEditando] = useState(null); // empresa o {} para una nueva
   const [ficha, setFicha] = useState(null); // id de la empresa abierta
   const [pestanaFicha, setPestanaFicha] = useState('datos');
@@ -150,6 +153,9 @@ export default function EmpresasScreen() {
     <div className="pagina">
       <div className="barra">
         <div className="segmentos">
+          <button className={vista === 'resumen' ? 'activo' : ''} onClick={() => setVista('resumen')}>
+            Resumen
+          </button>
           <button className={vista === 'empresas' ? 'activo' : ''} onClick={() => setVista('empresas')}>
             Empresas
           </button>
@@ -161,6 +167,9 @@ export default function EmpresasScreen() {
           </button>
           <button className={vista === 'gastos' ? 'activo' : ''} onClick={() => setVista('gastos')}>
             Gastos y resultados
+          </button>
+          <button className={vista === 'paquete' ? 'activo' : ''} onClick={() => setVista('paquete')}>
+            Configuración inicial
           </button>
           <button className={vista === 'avisos' ? 'activo' : ''} onClick={() => setVista('avisos')}>
             Avisos{avisos ? ` (${avisos})` : ''}
@@ -255,6 +264,17 @@ export default function EmpresasScreen() {
                         <td>
                           <span className={`chip ${est.clase}`}>{est.texto}</span>
                           {est.hasta && <small className="bloque">hasta el {fechaLarga(est.hasta)}</small>}
+                          {grupo === 'activas' && (
+                            <small className="bloque">
+                              <span
+                                className={`chip ${usoEmpresa(e).nivel.clase}`}
+                                title={usoEmpresa(e).motivos.join(' · ')}
+                              >
+                                {usoEmpresa(e).nivel.texto}
+                                {usoEmpresa(e).riesgo ? ' · en riesgo' : ''}
+                              </span>
+                            </small>
+                          )}
                           {grupo === 'suspendidas' && tiempoSuspendida(e) && (
                             <small className="bloque texto-danger">
                               {tiempoSuspendida(e).dias === 0
@@ -383,6 +403,16 @@ export default function EmpresasScreen() {
         </>
       )}
 
+      {vista === 'resumen' && (
+        <ResumenPanel
+          onAbrir={abrir}
+          onIrA={(v, g) => {
+            setVista(v);
+            if (g) setGrupo(g);
+          }}
+        />
+      )}
+      {vista === 'paquete' && <PaqueteBasePanel />}
       {vista === 'planes' && <PlanesPanel />}
       {vista === 'solicitudes' && (
         <section className="panel">

@@ -174,7 +174,7 @@ Fin del horario + 1 hora ──► se cierra el último reporte ──► "Jorna
 
 | Menú | Qué hace |
 |---|---|
-| **Empresas y planes** | Solo el administrador de la aplicación (en el menú se ve en morado, "Solo tú"). Pestañas: **Empresas** (tarjetas **Activas**, **En revisión**, **Suspendidas** con el tiempo que llevan, e **Histórico** con restablecer; clientes: persona jurídica con NIT y dígito de verificación o persona natural con cédula, nombre corto, logo, dirección con mapa, representante legal, correos, teléfono y dos contactos; ficha con **Datos**, **Documentos** con versiones, **Administrador** y **Plan y pagos** e **Historial**; **Suspender** o **Reactivar** a mano con motivo obligatorio, y **Entrar**), **Planes** (crear y editar: trabajadores en número par, valor mensual y anual), **Solicitudes** (cambio de administrador: aprobar o rechazar), **Gastos y resultados** (gastos de la plataforma, ingresos y lo que queda por mes) y **Avisos** (prueba y días adicionales por terminar, pagos, documentos por vencer y lo que subieron las empresas). Avisa si una empresa nueva coincide con otra (posible prueba repetida). |
+| **Empresas y planes** | Solo el administrador de la aplicación (en el menú se ve en morado, "Solo tú"). Pestañas: **Resumen** (ingresos, ingreso recurrente, clientes en riesgo, pruebas por terminar, por cobrar y pendientes), **Empresas** (columna de **uso** y tarjetas **Activas**, **En revisión**, **Suspendidas** con el tiempo que llevan, e **Histórico** con restablecer; clientes: persona jurídica con NIT y dígito de verificación o persona natural con cédula, nombre corto, logo, dirección con mapa, representante legal, correos, teléfono y dos contactos; ficha con **Datos**, **Documentos** con versiones, **Administrador** y **Plan y pagos**, **Uso** e **Historial**; **Suspender** o **Reactivar** a mano con motivo obligatorio, y **Entrar**), **Planes** (crear y editar: trabajadores en número par, valor mensual y anual), **Solicitudes** (cambio de administrador: aprobar o rechazar), **Gastos y resultados** (gastos de la plataforma, ingresos y lo que queda por mes), **Configuración inicial** (horario, indicadores, formularios y pausas que se copian a cada empresa nueva) y **Avisos** (prueba y días adicionales por terminar, pagos, documentos por vencer y lo que subieron las empresas). Avisa si una empresa nueva coincide con otra (posible prueba repetida). |
 | **Mapa en vivo** | Trabajadores en el mapa con foto, estado, batería y último envío; a pie / en vehículo. Botón **Apagar GPS** (comentario obligatorio). |
 | **Trabajadores** | Datos, celular vinculado (generar código de activación o desvincular), documentos. Muestra "n de N trabajadores activos en el plan" y no deja activar más celulares con el plan completo. |
 | **Vehículos** | Vehículos con SOAT y técnico-mecánica y sus vencimientos. |
@@ -421,6 +421,7 @@ Las migraciones se ejecutan **en orden** en el SQL Editor de Supabase (o con `su
 | `0013_desplazamiento` | A pie, en vehículo o quieto: km y tiempos por jornada y por geocerca. |
 | `0014_inicio_jornada_pausas_incidentes` | Salud y preoperacional configurables, pico y placa, pausas, incidentes, apagado del GPS, horas excluidas, ausentismo y alertas con sonido. |
 | `0015_notificaciones_logo_empresa` | Constancia de entrega y lectura de cada notificación y logo de la empresa (bucket `logos`). |
+| `0023_uso_resumen_paquete_base` | `uso_empresas()` (clientes en riesgo), `resumen_negocio()` y `paquete_base` con `aplicar_paquete_base()` al crear cada empresa (configuración, horario, formularios y pausas). |
 | `0022_acceso_suspendidas_historico` | Quién entra: histórico, nadie; suspendida, solo el administrador a consultar durante los días de consulta (30 por defecto, por empresa), y trabajadores y perfiles sin acceso desde el primer día (`acceso_usuario()`, `estado_acceso()`). |
 | `0021_revision_e_historico` | Cuentas en revisión (con o sin acceso) e histórico (solo desde suspendidas; restablecer pasa a revisión), `cambiar_estado_cuenta()`, `empresa_operativa()` actualizada y tiempo de suspensión (`v_empresas_suspendidas`). |
 | `0020_suspension_manual` | Suspender o reactivar una empresa a mano con motivo obligatorio, historial, aviso al cliente y bitácora (`suspender_empresa()`). |
@@ -578,7 +579,7 @@ npm run build      # genera la carpeta dist/ lista para Cloudflare Pages
 
 ## 13. Pendientes y hoja de ruta
 
-- [ ] **Conectar Supabase:** cambiar `services/api.js` en la app y en la web, aplicar las migraciones 0001 → 0022 y crear las tareas de `pg_cron`.
+- [ ] **Conectar Supabase:** cambiar `services/api.js` en la app y en la web, aplicar las migraciones 0001 → 0023 y crear las tareas de `pg_cron`.
 - [ ] **Rastreo GPS en segundo plano** por horario (`services/rastreo.js`) y reloj interno del celular para la hora sin señal. Necesita un *development build*: no funciona en Expo Go.
 - [x] Perfiles por empresa, planes y suspensión, bitácora y reportes sin señal (cola en `services/cola.js`). Falta el inicio de sesión real de la web.
 - [ ] Registro propio de empresas (por ahora solo las crea el administrador de la aplicación).

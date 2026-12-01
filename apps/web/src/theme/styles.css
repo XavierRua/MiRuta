@@ -2535,3 +2535,44 @@ nav button.solo-plataforma.activo .solo-tu {
   color: var(--suave);
   line-height: 1.5;
 }
+
+/* ---------- Resumen del negocio, uso y configuración inicial ---------- */
+.resumen-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.resumen-grid .panel {
+  margin: 0;
+}
+.lista-resumen {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+  display: grid;
+  gap: 10px;
+}
+.barras-resultado.mini .mes-barras .barras {
+  height: 70px;
+}
+.dias-paquete {
+  display: grid;
+  gap: 8px;
+}
+.dia-paquete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dia-paquete label.check {
+  min-width: 170px;
+}
+.incluir-paquete {
+  display: grid;
+  gap: 10px;
+}
+.incluir small {
+  display: block;
+  color: var(--suave);
+  margin: 2px 0 0 26px;
+}
