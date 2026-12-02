@@ -35,6 +35,7 @@ import { useNovedades } from '../context/NovedadesContext';
 import { usePermisos } from '../context/PermisosContext';
 import { useProgramacion } from '../context/ProgramacionContext';
 import { alertaInfo } from '../constants/alertas';
+import { useAlertasSinAtender } from '../hooks/useAlertas';
 import { generarVisitas } from '../utils/visitas';
 import CercaniaPanel from '../components/mapa/CercaniaPanel';
 import AvisosAlertas, { sonarAviso } from '../components/mapa/AvisosAlertas';
@@ -167,7 +168,10 @@ export default function MapaVivoScreen() {
   const { trabajadores: lista } = useEmpresa();
   const geocercas = api.getGeocercas();
   const { indicadores } = useConfig();
-  const [sel, setSel] = useState(null);
+  const sinAtender = useAlertasSinAtender();
+  // Desde Alertas ("Ver en el mapa") llega el trabajador a mostrar
+  const { params } = useSesion();
+  const [sel, setSel] = useState(params?.trabajadorId ?? null);
   const [buscar, setBuscar] = useState('');
   const [filtro, setFiltro] = useState(null);
   const [grupo, setGrupo] = useState(''); // '' todos · 'g:Zona Norte' · 's:u2' (supervisor)
@@ -241,9 +245,8 @@ export default function MapaVivoScreen() {
   const activos = base.filter((t) => t.estado === 'en_ruta' || t.estado === 'detenido').length;
   const kmHoy = base.reduce((s, t) => s + t.kmHoy, 0);
   const nombres = new Set(base.map((t) => `${t.nombres} ${t.apellidos}`));
-  const alertasAbiertas = [...api.getAlertas(indicadores.limiteVelocidad), ...alertasDemo].filter(
-    (a) => a.estado === 'abierta' && (!a.trabajador || nombres.has(a.trabajador)),
-  );
+  // Alertas de hoy sin atender (las mismas de la pantalla Alertas) + las simuladas en la demo
+  const alertasAbiertas = [...sinAtender, ...alertasDemo].filter((a) => !a.trabajador || nombres.has(a.trabajador));
   const abiertas = alertasAbiertas.length;
   // Avisos emergentes: alertas que llegan mientras se mira el mapa. Las que ya estaban al abrir no se avisan.
   // Con Supabase llegan en tiempo real (suscripción a la tabla alertas); en la demo, con "Simular alerta".
@@ -396,7 +399,7 @@ export default function MapaVivoScreen() {
           <strong>{nGeocercas}</strong>
         </button>
         <button className="kpi kpi-alerta" onClick={() => irA('alertas')}>
-          <span>Alertas abiertas</span>
+          <span>Alertas sin atender</span>
           <strong>
             <FiAlertTriangle /> {abiertas}
           </strong>

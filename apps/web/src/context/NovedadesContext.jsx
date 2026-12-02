@@ -50,6 +50,8 @@ export function NovedadesProvider({ children }) {
   const [exclusiones, setExclusiones] = useState(() => leer('miruta.exclusiones', []));
   // Mensajes rápidos enviados desde el Mapa en vivo (uno por trabajador, con la hora en que lo leyó)
   const [mensajes, setMensajes] = useState(() => leer('miruta.mensajes', []));
+  // Atención de alertas: { [idAlerta]: { estado: 'vista'|'cerrada', vistaPor, vistaEn, cerradaPor, cerradaEn, comentario } }
+  const [estadosAlertas, setEstadosAlertas] = useState(() => leer('miruta.alertas.estados', {}));
 
   const guardarFormularios = (f) => {
     const todos = { ...formulariosPorEmpresa, [empresaActual]: f };
@@ -94,6 +96,31 @@ export function NovedadesProvider({ children }) {
     registrar({
       accion: reenvioDe ? 'Reenvió un mensaje a quienes no lo habían leído' : 'Envió un mensaje rápido',
       detalle: `${trabajadorIds.map(nombre).join(', ')} · "${texto}"`,
+    });
+  };
+  // Al abrir una alerta pasa a "vista" (si estaba abierta)
+  const marcarAlertaVista = (alerta, por) => {
+    if (estadosAlertas[alerta.id] || alerta.estado !== 'abierta') return;
+    const todos = {
+      ...estadosAlertas,
+      [alerta.id]: { estado: 'vista', vistaPor: por, vistaEn: new Date().toISOString() },
+    };
+    setEstadosAlertas(todos);
+    escribir('miruta.alertas.estados', todos);
+  };
+  // Atender (cerrar) una o varias alertas con el comentario de lo que se hizo. Queda en la bitácora.
+  // Con Supabase: atender_alertas (0027).
+  const atenderAlertas = (alertas, comentario, por) => {
+    const ahora = new Date().toISOString();
+    const todos = { ...estadosAlertas };
+    for (const a of alertas)
+      todos[a.id] = { ...todos[a.id], estado: 'cerrada', cerradaPor: por, cerradaEn: ahora, comentario };
+    setEstadosAlertas(todos);
+    escribir('miruta.alertas.estados', todos);
+    registrar({
+      accion: alertas.length === 1 ? 'Atendió una alerta' : `Atendió ${alertas.length} alertas`,
+      detalle: alertas.map((a) => `${a.trabajador ?? ''} · ${a.mensaje}`).join(' | '),
+      despues: comentario,
     });
   };
   // Demo: la app no está conectada, así que se simula que algunos lo leyeron (con Supabase llega solo)
@@ -174,6 +201,9 @@ export function NovedadesProvider({ children }) {
         mensajes,
         enviarMensaje,
         simularLectura,
+        estadosAlertas,
+        marcarAlertaVista,
+        atenderAlertas,
         exclusiones,
         guardarExclusion,
         quitarExclusion,

@@ -2,18 +2,14 @@ import { useState } from 'react';
 import { FiChevronDown, FiChevronRight, FiLogOut } from 'react-icons/fi';
 import { useSesion } from '../context/SesionContext';
 import { GRUPOS_MENU, menu } from '../navigation/menu';
-import { api } from '../services/api';
+import { useAlertasSinAtender } from '../hooks/useAlertas';
 import { useConfig } from '../context/ConfigContext';
 import { usePermisos } from '../context/PermisosContext';
 import { usePlataforma } from '../context/PlataformaContext';
 import { useBitacora } from '../context/BitacoraContext';
 
 // Quién recibe cada alerta: los perfiles con su permiso (el administrador las ve todas)
-export const PERMISO_ALERTA = {
-  llegada_tarde: 'web.alertas.llegadaTarde',
-  bateria_baja: 'web.alertas.bateriaBaja',
-  sin_conexion: 'web.alertas.sinConexion',
-};
+export { PERMISO_ALERTA } from '../hooks/useAlertas';
 
 export default function Sidebar() {
   const { usuario, salir, empresaId, setEmpresaId, pantalla, irA, cambiarPerfilDemo } = useSesion();
@@ -50,9 +46,8 @@ export default function Sidebar() {
   };
   const deMiRuta = visibles.filter((m) => m.soloPlataforma);
   const deEmpresa = visibles.filter((m) => !m.soloPlataforma);
-  const abiertas = api
-    .getAlertas(indicadores.limiteVelocidad)
-    .filter((a) => a.estado === 'abierta' && (!PERMISO_ALERTA[a.tipo] || puede(PERMISO_ALERTA[a.tipo]))).length;
+  // Alertas de hoy sin atender (las mismas que cuenta la pantalla Alertas)
+  const abiertas = useAlertasSinAtender().length;
 
   // El administrador de la aplicación cambia de empresa: queda en la bitácora de esa empresa
   const cambiarEmpresa = (id) => {

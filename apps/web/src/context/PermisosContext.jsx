@@ -20,6 +20,8 @@ const JEFE = {
     'web.incidentes.ver',
     'web.gps.apagar',
     'web.mensajes.enviar',
+    'web.alertas.atender',
+    'web.alertas.correoCriticas',
     'web.ausentismo.ver',
     'web.reportes.excluirHoras',
     'web.notificaciones.ver',

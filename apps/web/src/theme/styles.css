@@ -3342,3 +3342,76 @@ nav button.titulo-grupo svg {
   align-items: center;
   flex-wrap: wrap;
 }
+/* ---------- Alertas: grupos por gravedad, atención y acciones ---------- */
+.lista-alertas li {
+  display: block;
+  padding: 0;
+}
+.alerta-fila {
+  display: grid;
+  grid-template-columns: 18px 38px 1fr auto auto 88px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 6px;
+  cursor: pointer;
+}
+.alerta-fila:hover {
+  background: #f8fafc;
+}
+.lista-alertas li.nueva .datos strong::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #dc2626;
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.lista-alertas li.abierta {
+  background: #f8fafc;
+}
+.alerta-detalle {
+  padding: 0 6px 12px 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.acciones-alerta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.acciones-alerta a {
+  text-decoration: none;
+}
+.titulo-grupo-alertas {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+.titulo-grupo-alertas .enlace {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+}
+.barra-marcadas {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.atender-lista {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 13px;
+}

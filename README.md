@@ -186,7 +186,7 @@ Fin del horario + 1 hora ──► se cierra el último reporte ──► "Jorna
 | **Horas extras** | Totales por día, semana, mes o rango y por sesión. |
 | **Actividades autorizadas** | Habilitar capacitación, reunión, cita médica, etc. a uno o varios trabajadores para una fecha, con tiempo libre o asignado; queda quién la autorizó y se puede cancelar. |
 | **Novedades y ausentismo** | Pestañas Estado de salud, Preoperacional, **Pausas y actividades** (con resumen por trabajador: descanso total y quién excede el almuerzo), Incidentes, GPS apagados, **Notificaciones** (leídas o no y cuándo) y **Ausentismo**, con KPIs y descarga en Excel o PDF. Cada pestaña es un permiso. |
-| **Alertas** | Salud no apto, falla en preoperacional, incidente, salida del área, no reportó, documentos, GPS apagado, etc. |
+| **Alertas** | Salud no apto, falla en preoperacional, incidente, salida del área, no reportó, documentos, GPS apagado, etc. Agrupadas por gravedad (críticas, atención, informativas) o por trabajador; resumen (sin atender, críticas, atendidas, tiempo promedio de atención); filtros por fecha, tipo, trabajador y gravedad; **Atender** una o varias con comentario; acciones Ver en el mapa, Llamar, WhatsApp y Mensaje. Respeta las zonas a cargo. |
 | **Horarios** | Horario por empresa, grupo o trabajador. |
 | **Perfiles y permisos** | Perfiles de la empresa (plantillas SG-SST y Trabajador, más los que se creen): encender o apagar cada permiso de la app y de la web, duplicar, borrar y asignar. Cada persona tiene un solo perfil. **Agregar persona a este perfil** (las personas se crean en Trabajadores y llegan sin perfil); quien entra a la web puede tener zonas a cargo y solo ve a esos trabajadores. |
 | **Bitácora** | Quién cambió qué, cuándo, antes → después. Solo consulta (no se borra ni edita), con filtros y Excel/PDF. Se guarda 5 años. |
@@ -425,6 +425,7 @@ Las migraciones se ejecutan **en orden** en el SQL Editor de Supabase (o con `su
 | `0024_grupos_a_cargo` | `grupos_a_cargo`: cada persona de la web puede tener grupos a cargo y entonces solo ve a esos trabajadores (sin grupos ve a todos). Nueva `puede_ver_trabajador()` y `mis_grupos_a_cargo()`. |
 | `0025_empleados_y_perfiles` | Todos los empleados se crean en Trabajadores y quedan **sin perfil** (sin acceso) hasta que se les asigne uno. El perfil decide si usa la app (GPS), la web o ambas: `perfil_usa_app()`, `perfil_usa_web()`, `v_empleados_app`, el rol interno sigue al perfil y `acceso_usuario()` niega el acceso sin perfil. |
 | `0026_mapa_mensajes_rapidos` | Permiso `web.mensajes.enviar` y `enviar_mensaje_rapido()`: mensaje desde el mapa a uno o varios trabajadores (solo los que la persona puede ver); llega a la campana de la app y queda si lo leyeron. |
+| `0027_atencion_de_alertas` | Atención de alertas: abierta → vista → cerrada con comentario (`atender_alertas`, `marcar_alerta_vista`), `gravedad_alerta()` (crítica, atención, informativa), `tiempo_atencion_alertas()` y correo de alertas críticas a quien tenga `web.alertas.correoCriticas` y vea a ese trabajador (cola `avisos_correo_alerta`, Edge Function `correo-alertas`). Permiso `web.alertas.atender`. |
 | `0022_acceso_suspendidas_historico` | Quién entra: histórico, nadie; suspendida, solo el administrador a consultar durante los días de consulta (30 por defecto, por empresa), y trabajadores y perfiles sin acceso desde el primer día (`acceso_usuario()`, `estado_acceso()`). |
 | `0021_revision_e_historico` | Cuentas en revisión (con o sin acceso) e histórico (solo desde suspendidas; restablecer pasa a revisión), `cambiar_estado_cuenta()`, `empresa_operativa()` actualizada y tiempo de suspensión (`v_empresas_suspendidas`). |
 | `0020_suspension_manual` | Suspender o reactivar una empresa a mano con motivo obligatorio, historial, aviso al cliente y bitácora (`suspender_empresa()`). |
@@ -582,7 +583,7 @@ npm run build      # genera la carpeta dist/ lista para Cloudflare Pages
 
 ## 13. Pendientes y hoja de ruta
 
-- [ ] **Conectar Supabase:** cambiar `services/api.js` en la app y en la web, aplicar las migraciones 0001 → 0026 y crear las tareas de `pg_cron`.
+- [ ] **Conectar Supabase:** cambiar `services/api.js` en la app y en la web, aplicar las migraciones 0001 → 0027 y crear las tareas de `pg_cron`.
 - [ ] **Rastreo GPS en segundo plano** por horario (`services/rastreo.js`) y reloj interno del celular para la hora sin señal. Necesita un *development build*: no funciona en Expo Go.
 - [x] Perfiles por empresa, planes y suspensión, bitácora y reportes sin señal (cola en `services/cola.js`). Falta el inicio de sesión real de la web.
 - [ ] Registro propio de empresas (por ahora solo las crea el administrador de la aplicación).

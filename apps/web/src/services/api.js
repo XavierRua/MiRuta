@@ -58,8 +58,12 @@ export const api = {
   getGeocercas: () => geocercas,
   getEventosGeocerca: () => eventosGeocerca,
   // Alertas fijas de ejemplo + excesos de velocidad de hoy según el límite configurado
-  getAlertas: (limiteVelocidad = 60) => {
-    const hoy = aTextoFecha(new Date());
+  // Alertas de un día (las de ejemplo fijas solo existen hoy; excesos y horas extras salen de cada día)
+  getAlertas: (limiteVelocidad = 60, dia = new Date()) => {
+    const hoy = aTextoFecha(dia);
+    const esHoy = hoy === aTextoFecha(new Date());
+    const fecha = new Date(dia);
+    fecha.setHours(0, 0, 0, 0);
     const excesos = desempenoDiario
       .filter((d) => aTextoFecha(d.fecha) === hoy)
       .flatMap((d) =>
@@ -68,7 +72,7 @@ export const api = {
           .map((p) => {
             const t = trabajadores.find((x) => x.id === d.trabajadorId);
             return {
-              id: `exceso-${d.trabajadorId}-${p.hora}`,
+              id: `exceso-${hoy}-${d.trabajadorId}-${p.hora}`,
               tipo: 'exceso_velocidad',
               trabajador: `${t.nombres} ${t.apellidos}`,
               mensaje: `${p.velocidad} km/h en ${p.via} (límite ${limiteVelocidad} km/h) · ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`,
@@ -105,9 +109,19 @@ export const api = {
           });
         return lista;
       });
-    return [...excesos, ...extras, ...alertas].sort((a, b) =>
-      b.hora.padStart(5, '0').localeCompare(a.hora.padStart(5, '0')),
-    );
+    return [...excesos, ...extras, ...(esHoy ? alertas : [])]
+      .map((a) => ({ ...a, fecha }))
+      .sort((a, b) => b.hora.padStart(5, '0').localeCompare(a.hora.padStart(5, '0')));
+  },
+  // Alertas de varios días (desde y hasta incluidos)
+  getAlertasRango: (limiteVelocidad, desde, hasta) => {
+    const lista = [];
+    const d = new Date(desde);
+    d.setHours(0, 0, 0, 0);
+    const fin = new Date(hasta);
+    fin.setHours(0, 0, 0, 0);
+    for (; d <= fin; d.setDate(d.getDate() + 1)) lista.push(...api.getAlertas(limiteVelocidad, new Date(d)));
+    return lista;
   },
   getJornadas: () => jornadasEjemplo,
   getRecorrido: () => recorridoEjemplo,

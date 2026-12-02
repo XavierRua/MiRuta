@@ -44,6 +44,11 @@ export const PERMISOS_WEB = {
   'web.alertas.llegadaTarde': { grupo: 'Alertas', texto: 'Recibir la alerta de llegada tarde' },
   'web.alertas.bateriaBaja': { grupo: 'Alertas', texto: 'Recibir la alerta de batería baja' },
   'web.alertas.sinConexion': { grupo: 'Alertas', texto: 'Recibir la alerta de celular sin conexión' },
+  'web.alertas.atender': { grupo: 'Alertas', texto: 'Atender (cerrar) alertas con un comentario' },
+  'web.alertas.correoCriticas': {
+    grupo: 'Alertas',
+    texto: 'Recibir por correo las alertas críticas de sus trabajadores',
+  },
 };
 
 // Permisos de la app del trabajador (los mismos de apps/mobile/src/config/permisos.js)
