@@ -75,10 +75,13 @@ export function NovedadesProvider({ children }) {
   };
   // Mensaje rápido a uno o varios trabajadores: les llega a la campana de la app (y como notificación).
   // Con Supabase: enviar_mensaje_rapido (0026), que guarda una notificación por trabajador y la empuja al celular.
-  const enviarMensaje = ({ trabajadorIds, texto, por }) => {
+  const enviarMensaje = ({ trabajadorIds, texto, por, reenvioDe = null }) => {
     const hora = new Date().toISOString();
+    const envio = `env-${Date.now()}`; // agrupa los de un mismo envío (para "Mensajes enviados")
     const nuevos = trabajadorIds.map((trabajadorId, i) => ({
       id: `msg-${Date.now()}-${i}`,
+      envio,
+      reenvioDe,
       trabajadorId,
       texto,
       por,
@@ -89,9 +92,20 @@ export function NovedadesProvider({ children }) {
     setMensajes(todos);
     escribir('miruta.mensajes', todos);
     registrar({
-      accion: 'Envió un mensaje rápido',
+      accion: reenvioDe ? 'Reenvió un mensaje a quienes no lo habían leído' : 'Envió un mensaje rápido',
       detalle: `${trabajadorIds.map(nombre).join(', ')} · "${texto}"`,
     });
+  };
+  // Demo: la app no está conectada, así que se simula que algunos lo leyeron (con Supabase llega solo)
+  const simularLectura = (envio) => {
+    const sinLeer = mensajes.filter((m) => (m.envio ?? m.hora) === envio && !m.leidaEn);
+    const leen = new Set(sinLeer.slice(0, Math.max(1, Math.ceil(sinLeer.length / 2))).map((m) => m.id));
+    let n = 0;
+    const todos = mensajes.map((m) =>
+      leen.has(m.id) ? { ...m, leidaEn: new Date(Date.now() + n++ * 60000).toISOString() } : m,
+    );
+    setMensajes(todos);
+    escribir('miruta.mensajes', todos);
   };
   // Excluir horas de reporte (capacitaciones): no cuentan para la eficiencia
   const guardarExclusion = (ex) => {
@@ -159,6 +173,7 @@ export function NovedadesProvider({ children }) {
         apagarGps,
         mensajes,
         enviarMensaje,
+        simularLectura,
         exclusiones,
         guardarExclusion,
         quitarExclusion,

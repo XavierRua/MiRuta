@@ -4,7 +4,7 @@
 -- Desde el mapa se escribe a uno o varios trabajadores. A cada uno le llega una notificación a la campana de
 -- la app (notificaciones_trabajador, 0008/0015) y la Edge Function "enviar-push" la empuja al celular. Cuando la
 -- marca como leída queda la hora (marcar_notificaciones_leidas), así que en Novedades → Notificaciones se ve
--- si la leyó. Cada envío queda en la bitácora.
+-- si la leyó, y en "Mensajes enviados" (mensajes_enviados) cuántos lo leyeron de cada envío. Cada envío queda en la bitácora.
 --
 -- Lo demás del mapa no necesita tablas nuevas:
 --   · agrupar marcadores y "¿Quién está más cerca?" se calculan en la web;
@@ -24,6 +24,7 @@ declare
   v_texto text := trim(p_texto);
   v_de text;
   v_n integer;
+  v_envio uuid := gen_random_uuid(); -- agrupa las notificaciones de un mismo envío (para "Mensajes enviados")
 begin
   if not tiene_permiso('web.mensajes.enviar') then
     raise exception 'sin_permiso';
@@ -38,7 +39,7 @@ begin
 
   insert into notificaciones_trabajador (empresa_id, trabajador_id, titulo, cuerpo, datos, tipo, origen, enviada_en)
   select mi_empresa(), t.id, 'Mensaje de ' || coalesce(v_de, 'la empresa'), v_texto,
-         jsonb_build_object('de', auth.uid()), 'mensaje', 'servidor', now()
+         jsonb_build_object('de', auth.uid(), 'envio', v_envio), 'mensaje', 'servidor', now()
   from trabajadores t
   where t.id = any(p_trabajadores) and t.empresa_id = mi_empresa() and puede_ver_trabajador(t.id);
   get diagnostics v_n = row_count;
@@ -53,3 +54,20 @@ end $$;
 
 revoke all on function enviar_mensaje_rapido(uuid[], text) from public;
 grant execute on function enviar_mensaje_rapido(uuid[], text) to authenticated;
+
+-- "Mensajes enviados" (Mapa en vivo): cada envío con cuántos lo leyeron. Solo los trabajadores que la persona ve.
+create or replace function mensajes_enviados(p_desde date default (now() at time zone 'America/Bogota')::date - 30)
+returns table (envio uuid, texto text, enviado_por text, enviado_en timestamptz, total integer, leidos integer,
+               detalle jsonb)
+language sql stable security definer set search_path = public as $$
+  select (n.datos->>'envio')::uuid, min(n.cuerpo), min(substr(n.titulo, 12)), min(n.creada_en),
+         count(*)::int, count(n.leida_en)::int,
+         jsonb_agg(jsonb_build_object('trabajador', n.trabajador_id, 'leida_en', n.leida_en)
+                   order by n.leida_en nulls last)
+  from notificaciones_trabajador n
+  where n.empresa_id = mi_empresa() and n.tipo = 'mensaje' and n.datos ? 'envio'
+    and n.creada_en >= p_desde and puede_ver_trabajador(n.trabajador_id)
+    and (tiene_permiso('web.mensajes.enviar') or tiene_permiso('web.notificaciones.ver'))
+  group by n.datos->>'envio'
+  order by min(n.creada_en) desc
+$$;

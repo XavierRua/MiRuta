@@ -3276,3 +3276,71 @@ nav button.titulo-grupo svg {
     opacity: 0;
   }
 }
+/* Mensajes enviados: cada envío con cuántos lo leyeron */
+.barra-seleccion {
+  flex-wrap: wrap;
+}
+.texto-verde {
+  color: #16a34a;
+}
+.envios {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+.envio {
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+.envio-cab {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 12px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.envio-cab small {
+  color: var(--suave);
+  grid-column: 1;
+}
+.envio-cab .chip {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.barra-lectura {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: #fee2e2;
+  overflow: hidden;
+}
+.barra-lectura i {
+  display: block;
+  height: 100%;
+  background: #16a34a;
+}
+.envio-detalle {
+  border-top: 1px solid var(--borde);
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.envio-detalle p {
+  margin: 0 0 6px;
+}
+.envio-acciones {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}

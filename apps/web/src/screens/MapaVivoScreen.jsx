@@ -39,6 +39,7 @@ import { generarVisitas } from '../utils/visitas';
 import CercaniaPanel from '../components/mapa/CercaniaPanel';
 import AvisosAlertas, { sonarAviso } from '../components/mapa/AvisosAlertas';
 import MensajeRapidoModal from '../components/mapa/MensajeRapidoModal';
+import MensajesEnviadosModal from '../components/mapa/MensajesEnviadosModal';
 
 const SEGUNDOS_ACTUALIZAR = 30; // cada cuánto se actualiza solo (con Supabase: en tiempo real)
 const CLAVE_BOTON = 'miruta.mapa.botonPersonal';
@@ -157,7 +158,7 @@ const celular = (tel) => {
 };
 
 export default function MapaVivoScreen() {
-  const { apagados, apagarGps, mensajes, enviarMensaje } = useNovedades();
+  const { apagados, apagarGps, mensajes, enviarMensaje, simularLectura } = useNovedades();
   const [apagando, setApagando] = useState(null);
   const apagadoHoy = (id) =>
     apagados.find((a) => a.trabajadorId === id && new Date(a.hora).toDateString() === new Date().toDateString());
@@ -185,6 +186,7 @@ export default function MapaVivoScreen() {
   const [marcados, setMarcados] = useState([]);
   const [mensajeA, setMensajeA] = useState(null);
   const [enviado, setEnviado] = useState(null);
+  const [verEnviados, setVerEnviados] = useState(false);
   // Botón personalizado junto a los estados (En ruta, Detenido…): cada persona elige qué filtra
   const [boton, setBoton] = useState(() => leerOpcion(CLAVE_BOTON, 'conAvisos'));
   const [eligiendoBoton, setEligiendoBoton] = useState(false);
@@ -479,9 +481,14 @@ export default function MapaVivoScreen() {
                   </button>
                 </>
               ) : (
-                <button className="btn peq" onClick={() => setSeleccionando(true)}>
-                  <FiCheckSquare /> Seleccionar para enviar un mensaje
-                </button>
+                <>
+                  <button className="btn peq" onClick={() => setSeleccionando(true)}>
+                    <FiCheckSquare /> Seleccionar para enviar un mensaje
+                  </button>
+                  <button className="btn peq" onClick={() => setVerEnviados(true)}>
+                    <FiMessageSquare /> Mensajes enviados
+                  </button>
+                </>
               )}
             </div>
           )}
@@ -803,6 +810,23 @@ export default function MapaVivoScreen() {
             setMensajeA(null);
             setSeleccionando(false);
             setMarcados([]);
+          }}
+        />
+      )}
+      {verEnviados && (
+        <MensajesEnviadosModal
+          mensajes={mensajes}
+          trabajadores={lista}
+          onCerrar={() => setVerEnviados(false)}
+          onSimular={simularLectura}
+          onReenviar={(e) => {
+            enviarMensaje({
+              trabajadorIds: e.trabajadorIds,
+              texto: e.texto,
+              por: usuario?.nombre ?? 'La empresa',
+              reenvioDe: e.clave,
+            });
+            setEnviado(e.trabajadorIds.length);
           }}
         />
       )}
