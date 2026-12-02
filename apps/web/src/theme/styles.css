@@ -1124,10 +1124,8 @@ a.enlace {
   align-items: center;
   gap: 4px;
 }
-.mapa-mini {
-  height: 240px;
-}
 .mapa-mini .mapa {
+  height: 240px;
   min-height: 240px;
 }
 .panel h2 svg {
